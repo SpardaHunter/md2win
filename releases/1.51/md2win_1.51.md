@@ -1,0 +1,623 @@
+# md2win 1.51
+
+Biblioteca y emulador retro en un solo archivo, con diseño propio de consola
+16-bit: fondo en perspectiva, cartuchos, logo MD2WIN y pie
+SELECT / PLAY / LOAD / FAV. Núcleo de emulación en C embebido en el propio
+programa, sin dependencias de otros emuladores.
+
+![Biblioteca filtrada por 32X](md2win_1.49_biblioteca_32x.png)
+
+## Descargas de esta versión
+
+Cada versión se entrega siempre con el número en el nombre:
+
+| Archivo | Qué es |
+|---|---|
+| `md2win_1.51.pyw` | Versión de escritorio (Windows / Linux / macOS con Python) |
+| `md2win_web_1.51.html` | Versión web autocontenida para móvil y navegador |
+| `md2win_1.51.md` | Este documento: información y cambios de la versión |
+
+Los nombres sin versión (`md2win.pyw`, `md2win_web.html`) pueden existir
+como copia de la última versión, pero la entrega oficial es la versionada.
+Las imágenes de este documento (`md2win_1.51_*.png`) van junto al `.md`
+en la misma carpeta para que se vean al abrirlo o subirlo a GitHub.
+
+## Qué sistemas emula
+
+- **Mega Drive / Genesis** — núcleo principal: 68000, Z80, VDP modo 5 con
+  shadow/highlight, entrelazado simple y doble, overscan, TMSS opcional,
+  cambios a mitad de línea, CRAM dots y Direct Color DMA; YM2612 con
+  multiplexación de operadores, SSG-EG, LFO, DAC y ladder; PSG calibrado
+  frente a FM. Cartuchos especiales: SVP (Virtua Racing), SSF hasta 32 MB,
+  Lock-On (Sonic & Knuckles), SRAM, EEPROM I2C (Acclaim, Sega/Capcom, EA,
+  Codemasters/J-Cart, NBA Jam TE), SPI/MicroWire de homebrew, mappers
+  Realtec y multicart, `.smd` desentrelazado.
+- **Master System** — Z80 principal, VDP modo 4, scroll, sprites,
+  alturas 192/224/240, IRQ de línea, PSG, **FM YM2413 con sonido**
+  (unidad FM modelada como instalada: los juegos que la detectan
+  sondeando `$F2` reciben su música FM), efectos a mitad de línea,
+  mappers Sega / Codemasters / Korean, RAM de cartucho persistente,
+  2 mandos, pausa y BIOS opcional (no se incluye ninguna).
+- **Game Gear** — ventana 160×144, paleta de 12 bits, botón Start,
+  estéreo PSG por canal, siempre NTSC 60 Hz.
+- **32X** — doble SH-2, SDRAM, framebuffer con paleta y prioridad, modos
+  packed / direct / run-length, Auto Fill, PWM estéreo, DREQ/DMAC, WDT.
+  Probado jugable con Star Wars Arcade, Pitfall, T-MEK, Shadow Squadron,
+  Primal Rage, Kolibri, Knuckles' Chaotix, Virtua Racing Deluxe y
+  Virtua Fighter.
+
+- **Mega-CD / Sega-CD con BIOS HLE propia** — sub-CPU 68000 a
+  12,5 MHz, PRG RAM 512 KiB, Word RAM 256 KiB (modos 2M/1M), puerta
+  de comunicación, CDC/CDD, pistas CD-DA con fader, PCM Ricoh
+  RF5C164 de 8 canales, temporizadores e interrupciones, ASIC
+  gráfico de rotación/escala y de fuente, y backup RAM de 8 KiB.
+  **Sin BIOS real**: el arranque IP/SP y las rutinas CDBIOS/BURAM se
+  sintetizan en HLE propio. Probado jugable con Sonic CD (Europa):
+  título, menú NEW GAME, Palmtree Panic Zone 1 con entrada, anillos
+  y música CD-DA. Escritorio acepta `.cue`+`.bin`, `.iso` y `.chd`
+  v5 (lector propio con FLAC para el audio); web acepta `.cue`+`.bin`
+  e `.iso` en memoria (CHD solo en escritorio, ver límites).
+
+![Sonic CD: título](md2win_1.51_soniccd_titulo.png)
+![Sonic CD: Palmtree Panic](md2win_1.51_soniccd_palmtree.png)
+![Sonic CD: gameplay con anillos](md2win_1.51_soniccd_gameplay.png)
+
+![Nueve juegos 32X en la 1.49](md2win_1.49_9_juegos_32x.png)
+
+## Requisitos
+
+### Escritorio (`md2win_1.51.pyw`)
+
+- Python 3 con Tkinter (en Windows, el instalador oficial de python.org
+  ya lo trae; el `.pyw` se abre sin consola).
+- Un compilador C para construir el núcleo la primera vez: en Windows,
+  MinGW/gcc o el compilador que el programa detecte; en Linux, `gcc`.
+  El núcleo compilado se guarda en caché y solo se recompila cuando
+  cambia la versión.
+- Pillow es opcional: mejora escalados y shaders en escritorio.
+- ROMs propias en `.md`, `.bin`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`
+  o dentro de `.zip`; discos Mega-CD en `.cue`+`.bin` (el `.bin` junto
+  al `.cue`), `.iso` de datos o `.chd` v5. No se incluye ninguna ROM,
+  disco ni BIOS: Mega-CD usa BIOS HLE propia.
+
+### Web (`md2win_web_1.51.html`)
+
+- Un solo HTML autocontenido con el mismo núcleo compilado a
+  WebAssembly. Se abre en el móvil sin servidor.
+- Navegador moderno con WebAssembly: Chrome/Android actual o Safari
+  reciente en iPhone/iPad.
+- Las ROMs se cargan desde el dispositivo y **no se suben a ningún
+  sitio**; la biblioteca, los estados y los `.sav` viven en el
+  almacenamiento local del navegador (IndexedDB/localStorage).
+- Mega-CD web: elige el `.cue` y su `.bin` a la vez (o un `.iso`);
+  el disco vive en memoria y no se guarda en la biblioteca por
+  tamaño. CHD en web no está soportado: usa el escritorio o
+  convierte a `.cue`+`.bin`.
+
+## Cómo se usa
+
+### Escritorio
+
+1. Abre `md2win_1.51.pyw`. La primera vez compila el núcleo (unos
+   segundos) y muestra la biblioteca retro.
+2. Añade carpetas o ROMs desde **Archivo**. El programa detecta el
+   sistema por extensión y cabecera, genera carátulas ejecutando cada
+   juego y etiqueta cada cartucho: `MEGA DRIVE`, `MASTER SYSTEM`,
+   `GAME GEAR`, `32X` o `MEGA-CD`.
+3. Navega con flechas o ratón, busca con `Ctrl+F` o `/`, salta por
+   letra pulsándola, marca favoritos con `Ctrl+C` y juega con `Intro`.
+4. Filtra por sistema en **Biblioteca > Sistema**: Todos, Mega Drive,
+   Master System, Game Gear, 32X o Mega-CD. Se combina con favoritos,
+   colecciones manuales y búsqueda, con contadores por sistema.
+
+### Web
+
+1. Abre `md2win_web_1.51.html` en el navegador del móvil.
+2. Toca **ROM** y elige el archivo (también `.zip`). Para Mega-CD
+   elige el `.cue` y su `.bin` a la vez. El juego arranca primero y
+   se guarda en la biblioteca del navegador en segundo plano (los
+   discos no, por tamaño).
+3. Controles táctiles según sistema: Mega Drive/32X completos con
+   X/Y/Z/Mode; Master System 1/2/PAUSA; Game Gear 1/2/START.
+4. Si el sonido no arranca, toca el botón 🔊: Safari exige un gesto
+   para desbloquear el audio.
+
+## Controles por defecto (escritorio)
+
+Todo reasignable en **Controles**, también por juego.
+
+| Acción | Jugador 1 | Jugador 2 |
+|---|---|---|
+| Dirección | Flechas | I / K / J / L |
+| A / B / C | Z / X / C | N / M / , |
+| X / Y / Z | Q / W / E | U / O / Y |
+| Mode | R | H |
+| Start | Intro (también Enter numérico) | B |
+| Turbo A / B / C | A / S / D | — |
+
+Jugadores 3 y 4 (multitap/J-Cart): fila de números y teclado numérico.
+En Master System: botón 1 = B, botón 2 = C, Pausa = Start. En Game
+Gear: botón 1 = B, botón 2 = C, Start = Start.
+
+Atajos del programa: `F11` pantalla completa, `F5` guardar estado,
+`F8` cargar estado, `F12` captura, `P` pausa, `Tab` avance rápido,
+`Retroceso` rebobinar, `Ctrl+F` buscar, `Ctrl+C` favorito, `Esc`
+volver a la biblioteca, `F10` o clic derecho para el menú en pantalla
+completa.
+
+## Menús
+
+Barra siempre visible en biblioteca y jugando, en azul oscuro retro:
+**Archivo / Juego / Biblioteca / Vídeo / Audio / Controles / Emulación /
+Ayuda**. Las opciones que no aplican al contexto aparecen en gris.
+
+- **Archivo**: añadir ROMs/carpetas, copia de seguridad completa
+  (configuración, carátulas, partidas y `.sav`) y restauración sin
+  reiniciar.
+- **Juego**: pausa, reiniciar, estados, avance rápido, rebobinar,
+  velocidad 25–200 %, captura, trucos y buscador de trucos en RAM.
+- **Biblioteca**: sistema, favoritos, colecciones, orden, carátulas
+  (manual, imagen junto a la ROM o fotograma del juego; regenerar
+  todas), ocultar juegos.
+- **Vídeo**: escala, pantalla completa, aspecto PAR CRT / 4:3 / píxel
+  cuadrado, entrelazado doble (CRT / Nítido / Promedio), overscan y
+  shaders/filtros.
+- **Audio**: volumen general, ganancias FM/PSG y filtro Model 1.
+- **Controles**: teclado y mando USB, puertos, multitap Team Player /
+  EA 4-Way / J-Cart, ratón Mega Mouse y pistolas Menacer/Justifier.
+- **Emulación**: región, mando de 3/6 botones, runahead de 1 fotograma,
+  overclock 68K ×1/×1.5/×2/×3, límite de sprites por línea, TMSS,
+  Lock-On, BIOS Master System y submenú Avanzado (visor VDP/memoria,
+  recompilar a nativo, exportar proyecto).
+- **Ayuda**: controles y acerca de.
+
+## Vídeo, shaders y filtros
+
+Presets CRT doméstico, Trinitron, Arcade, Monitor PVM, LCD portátil,
+CRT japonés 9300K, CRT europeo PAL 6500K, arcade vertical, monocromo
+verde/ámbar, Game Boy, Game Gear LCD, Nomad, TV viejo, VHS, RF,
+xBRZ/HQ aproximado y pixel perfect. Señal RGB / S-Video / Composite.
+
+Once controles separados (scanlines, rejilla, curvatura, bloom,
+sangrado, nitidez, brillo, contraste, saturación, gamma, temperatura)
+con vista previa, preset propio guardable y asignación por sistema o
+por juego, con precedencia juego > sistema > global.
+
+![Comparativa de presets con Sonic 2](md2win_1.49_presets_sonic2.png)
+
+En web los shaders van por WebGL. En escritorio son CPU: a x3 un CRT
+puede bajar de 60 fps en equipos flojos; para medir rendimiento usa
+sin shader o pixel perfect.
+
+## Estados, partidas y trucos
+
+- Estados guardados con slots y fecha (web: slots 1–4), guardado
+  rápido F5/F8, rebobinado de unos 12 segundos y runahead opcional.
+  **Los estados de versiones anteriores pueden ser incompatibles**
+  cuando cambia el núcleo; la SRAM/EEPROM (`.sav`) sí persiste.
+- SRAM y EEPROM se guardan junto a la ROM o en caché, y viajan en la
+  copia de seguridad.
+- Trucos Game Genie y Pro Action Replay (ROM y RAM) y buscador de
+  trucos en RAM con candidatos, congelar y añadir como código.
+  Ojo: los parches Game Genie pueden disparar la comprobación de
+  checksum de algunos juegos (pantalla roja en Sonic 2); para eso
+  existen los master codes, aceptados como códigos normales.
+
+## Cómo funciona por dentro
+
+- Un solo archivo Python/Tkinter: la interfaz y la biblioteca en
+  Python; el núcleo de emulación en C embebido comprimido dentro del
+  propio `.pyw`, que se compila a librería nativa en el primer
+  arranque y se cachea por versión del núcleo.
+- La web compila ese mismo núcleo C a WebAssembly y lo incrusta en
+  base64 en el HTML, con interfaz táctil, AudioWorklet de baja
+  latencia y biblioteca en IndexedDB.
+- Temporización por ciclos en Mega Drive, DMA/FIFO del VDP, y
+  verificación por regresiones con juegos reales en cada versión.
+
+## Límites honestos
+
+- No es 100 % idéntico al hardware. Lo que queda, dicho claro:
+  - **YM2413**: notas, volumenes y envolventes siguen el manual de
+    Yamaha, pero los 15 instrumentos preset son timbres diseñados en
+    casa a partir de su descripción, no la ROM del chip: la música FM
+    suena con el timbre aproximado, no idéntico. El modo ritmo es
+    simplificado (BD/TOM por seno con caída de tono, resto por ruido).
+  - **Audio YM2612** sin calibración contra una consola real concreta:
+    PSG a −11,0 dB frente a un canal FM pleno (entre las escalas
+    públicas −11,8 y −9,5 dB) y paso bajo de un polo a ~3,4 kHz tipo
+    Model 1. Defendible con documentación, no medido en hardware.
+  - **Caché SH-2 (32X)** simplificada a propósito: sin líneas de datos
+    (write-through perfecto, nunca lecturas obsoletas) y array de
+    datos como RAM privada. Una caché real sería más fiel en tiempos
+    pero puede colgar juegos que comparten flags sin purgar; los
+    bucles de retardo calibrados para misses acaban antes que en
+    hardware.
+  - **Render SMS/Game Gear** por segmentos de línea: el punto de corte
+    mid-line es aproximado (posición del haz estimada, granularidad de
+    instrucción) y los sprites se evalúan por segmento.
+  - **Base de datos de ROMs** pequeña y por título: cubre los casos
+    documentados que se conocen (EEPROM, región PAL de los J-Cart,
+    mando de 3 botones), no todos los cartuchos que existen. NBA Jam
+    original sigue sin EEPROM: su cableado de lectura no está
+    confirmado con la misma solidez que el resto.
+- **Coloco DX no es jugable**: a su volcado le falta el OTP del
+  cartucho (56 bytes del sector seguro de la flash, fuera del espacio
+  ROM). Sin un OTP de un cartucho real en el `.sav` el juego no puede
+  descifrar su driver de guardado; ahora el programa avisa de ello en
+  vez de fallar en silencio. No se inventa el dato.
+- **B.O.B.**: Efren observó el 2026-12-16 que ya parece funcionar bien
+  gráficamente. Queda como regresión visual (captura de la 1.50 sin
+  franjas); el antiguo parpadeo de puerta de un fotograma nunca se
+  reprodujo en local y no se afirma causa ni arreglo probado.
+- **Mega-CD HLE es parcial por diseño.** Sin BIOS real, la
+  compatibilidad depende de que el juego use las rutinas CDBIOS/
+  BURAM sintetizadas y no llame rutinas bajas de la BIOS principal
+  no cubiertas (se sintetizan las observadas en Sonic CD: tabla de
+  registros VDP y DMA VDP). Solo Sonic CD (Europa) está probado de
+  principio a Palmtree Panic; otros juegos pueden quedarse en el
+  arranque o fallar en FMV (en Sonic CD, el attract de apertura
+  llega al marco de la animación pero el interior queda negro y no
+  avanza en la prueba sin entrada; entrar por NEW GAME sí funciona),
+  ASIC de sellos (aproximado: sellos
+  32×32, vistas 1M celda/dot lineales), PCM o backup. La backup RAM
+  usa formato propio (MCD1): el `.sav` de 8 KiB no es compatible
+  con el formato Sega ni con otros emuladores. CHD: solo v5 con
+  codecs cdlz/cdzl/cdfl y sin CHD padre; el ECC de los sectores de
+  datos no se regenera (el juego no lo necesita). Web Mega-CD solo
+  `.cue`+`.bin`/`.iso` en memoria: un `.bin` de cientos de MB puede
+  agotar la memoria del móvil y CHD no está soportado en web.
+- Web: el multitap táctil de 4 jugadores a la vez en un móvil no es
+  viable; el pad táctil se asigna a un jugador y los demás van por
+  gamepad Bluetooth/USB o teclado. El visor web es de memoria/CPU
+  (sin tiles/paletas/sprites como el de escritorio).
+- El rendimiento 32X está medido en máquina compartida (nueve juegos
+  entre 9,6 y 14,2 ms/fotograma en la 1.50, por debajo de los 16,7 ms
+  de 60 fps); falta confirmación en cada equipo concreto. El shader
+  CRT de escritorio baja su etapa de pantalla de ~8,4 a ~6,3 ms a
+  960×672 en esa misma máquina; a pantalla completa grande puede
+  seguir capando en equipos lentos.
+
+## Novedades de la 1.51
+
+Mega-CD / Sega-CD con **BIOS HLE** (decisión de Efren: intentar HLE,
+sin pedir ni incluir BIOS real), implementación propia desde
+documentación pública de hardware y el comportamiento observado del
+IP/SP de Sonic CD:
+
+- **Núcleo Mega-CD** (`megacd.c`): sub-CPU 68000, PRG/Word RAM con
+  propiedad DMNA/RET y modos 2M/1M, gate array completo (comm,
+  flags, CDC, CDD, fader, stopwatch, timer, máscara IRQ), CDC con
+  destinos CPU/PCM/PRG/Word, CD-DA con pregaps y fader, PCM
+  RF5C164, ASIC de fuente y de sellos con INT1 retardada, backup
+  RAM 8 KiB con API BURAM (formato propio MCD1; RAM virgen se
+  presenta formateada para no exigir la pantalla de opciones de la
+  BIOS real) y rutinas bajas de BIOS principal observadas.
+  Causa raíz del último bloqueo: CDCTRN transfiere 2048 bytes
+  útiles Mode1; con 2336, R11A.MMD (256 KiB exactos) envolvía sobre
+  su cabecera MMD y el cargador principal volvía sin entrar al juego.
+- **Sonic CD (Europa) jugable probado**: título y menú NEW GAME con
+  Start, Right cambia a D.A. GARDEN, confirmar entra en Palmtree
+  Panic Zone 1; con Right/salto llega a 16 anillos a los 0'48"23.
+  CD-DA pista 26 en el título y pista 3 en Palmtree; WAV de
+  84,5 s con RMS 2188 y pico 14934. Rendimiento en harness
+  cue/bin ~6,8 ms/fotograma PAL (presupuesto 20 ms) y en web
+  WebAssembly ~12,6 ms/fotograma en la máquina de pruebas.
+- **Escritorio**: `.cue`+`.bin` (varios ficheros, pregaps en fichero
+  o PREGAP, Mode1/Mode2/AUDIO), `.iso` y `.chd` v5 con lector
+  propio (mapa Huffman/RLE, cdlz/cdzl y cdfl con decodificador FLAC
+  propio; 95 sectores comparados cue contra CHD sin diferencias
+  útiles). Biblioteca con sistema Mega-CD, filtro, etiqueta
+  `MEGA-CD`, carátula por ejecución, estados y `.sav` de backup RAM.
+- **Web**: mismo núcleo con Mega-CD; `.cue`+`.bin` e `.iso` en
+  memoria con proveedor de sectores JS→WASM, filtro/etiqueta
+  Mega-CD y backup RAM en IndexedDB. CHD web no soportado (aviso
+  claro): el lector completo está en escritorio.
+- Regresiones: Mega Drive 9/9 exactas; Sonic SMS/Game Gear y
+  Phantasy Star (Japan) con imagen y audio; nueve juegos 32X con
+  imagen/audio entre 10,2 y 17,4 ms/fotograma en máquina compartida
+  cargada; autoprueba OK; GUI real (Xvfb) abre el CHD, lo lista en
+  biblioteca como Mega-CD PAL 1993 y guarda/carga estado.
+
+## Novedades de la 1.50
+
+Reparación de todo lo pendiente que era reparable sin inventar
+hardware ni copiar código de otros emuladores:
+
+- **FM YM2413 Master System con sonido.** Nueve canales, instrumento
+  de usuario, modo ritmo y envolventes según el manual de aplicación
+  de Yamaha. La causa de que no sonara nada era doble: el puerto
+  `$F1` se descartaba y la detección exigía región japonesa en
+  cabecera y el bit 2 de `$3E`, que Phantasy Star (Japan) no cumple
+  (declara región de exportación): ahora la unidad FM se modela como
+  instalada y los juegos la detectan sondeando `$F2`, como en
+  hardware. Verificado con Phantasy Star (Japan): antes solo PSG
+  (RMS 997, pico 7403), después música FM (RMS 953, pico 6703, notas
+  nuevas en el espectro) con la misma captura de pantalla. El audio
+  SMS/GG además se genera por instrucción, no por línea entera.
+
+![Phantasy Star (Japan) con FM](md2win_1.50_phantasy_fm.png)
+
+- **Efectos mid-line SMS/Game Gear.** Render por segmentos: una
+  escritura al VDP a mitad de línea pinta antes el tramo ya barrido,
+  así que paleta, scroll X y máscara parten la línea en el píxel
+  aproximado; las escrituras en HBlank aplican a la línea siguiente
+  entera, como en hardware. Sonic SMS y Game Gear dan capturas
+  idénticas a la 1.49.
+- **Base de datos de ROMs por título.** EEPROM: Greatest Heavyweights
+  y Sports Talk Baseball (Sega), Bill Walsh y Madden 93 (EA), NFL
+  Quarterback Club / '96 y Frank Thomas (Acclaim, con su página de
+  8 bytes; College Slam también), tamaños reales Codemasters
+  (MM2/Military 24C08 de 1 KB, MM96 24C16, Brian Lara/Shane Warne
+  24C64 modo 3), Rockman Mega World japonés con SRAM ya no se
+  confunde con la EEPROM de Wily Wars, y Acclaim por defecto también
+  con inicio `$200000`. Región: los J-Cart europeos (Micro Machines
+  2/96/Military, Pete Sampras, Brian Lara, Shane Warne, Super
+  Skidmarks) arrancan PAL aunque la cabecera diga JUE; el override
+  manual sigue mandando. Mando: los juegos que exigen mando de
+  3 botones (Forgotten Worlds, Golden Axe II, Ms. Pac-Man, etc.)
+  lo reciben automáticamente si no hay ajuste propio del juego.
+
+![Micro Machines 2 en PAL con J-Cart](md2win_1.50_mm2_pal.png)
+
+- **Caché SH-2 32X, coherencia y decodificación.** CCR con semántica
+  del SH7604 (CP se autoclear, reservado a 0, palabra con el byte
+  alto), array de datos espejado en toda la partición 110, array de
+  direcciones sin líneas válidas y guarda de partición: los alias
+  011/110/111 ya no golpean SDRAM/ROM/framebuffer. Los nueve juegos
+  siguen entre 9,6 y 14,2 ms/fotograma en la máquina de pruebas.
+- **Paridad web.** Multitap (automático según el juego / Team Player
+  / EA 4-Way) con jugadores 3/4 por gamepad Bluetooth/USB, teclado
+  o pad táctil asignable a cualquier jugador (con seguimiento por
+  dedo: soltar un dedo ya no apaga el botón de otro); Mega Mouse,
+  Menacer y Justifier por puerto apuntando sobre la pantalla;
+  trucos Game Genie / Pro Action Replay guardados por juego; visor
+  de memoria y CPU; selector de mando 3/6 botones con automático
+  desde la base de datos.
+- **Shader CRT de escritorio más rápido.** La etapa de pantalla
+  (curvatura + rejilla + scanlines + viñeta) pasa de 36 bandas
+  Pillow + multiply a una sola pasada C con las mismas fórmulas:
+  ~8,4 → ~6,3 ms a 960×672 en la máquina de pruebas, diferencia
+  media de 1,1/255 por canal frente a la ruta anterior. El bloom
+  fusiona umbral y escala en una LUT. Arriba la ruta anterior,
+  abajo la nueva:
+
+![Shader CRT antes y después](md2win_1.50_crt.png)
+
+- **Coloco DX**: aviso claro cuando falta el OTP en el `.sav`
+  (ver límites). **B.O.B.**: regresión visual sin franjas.
+
+![B.O.B. en la 1.50](md2win_1.50_bob.png)
+
+- Regresiones Mega Drive 9/9 exactas, Sonic SMS/Game Gear con
+  capturas idénticas a la 1.49, nueve juegos 32X por debajo de
+  16,7 ms/fotograma y autoprueba OK. Los estados guardados de SMS
+  de versiones anteriores se rechazan (el estado creció con el FM).
+
+## Novedades de la 1.49
+
+Optimización 32X: de unos 30 fps a objetivo 60 fps. Ejecución SH-2
+por lotes con sincronización en cada interacción observable, salto de
+bucles de espera, rutas rápidas de bus y núcleo compilado con `-O3`.
+Los nueve juegos probados bajan de 19–24 ms a 9,5–14,6 ms por
+fotograma; gráficos idénticos por hash en Star Wars y Chaotix, audio
+al mismo nivel con fase PWM ligeramente distinta.
+
+## Historial de versiones
+
+### 1.51 — Mega-CD con BIOS HLE
+Sub-CPU, Word RAM, CDC/CD-DA, PCM RF5C164, ASIC, backup RAM y HLE
+CDBIOS/BURAM; Sonic CD (Europa) jugable hasta Palmtree Panic.
+Escritorio cue/bin/iso/CHD v5; web cue/bin/iso.
+
+### 1.50 — Reparación completa
+FM YM2413 con sonido, mid-line SMS/GG, base de datos de ROMs
+(EEPROM/región/mando), caché SH-2 decodificada, paridad web
+(multitap/gamepads/ratón/pistolas/trucos/visor), shader CRT en una
+pasada C, aviso de OTP de Coloco DX y B.O.B. como regresión visual.
+
+### 1.49 — Optimización 32X
+SH-2 por lotes, salto de bucles de espera, bus rápido y `-O3`.
+Nueve juegos 32X por debajo de 16,7 ms/fotograma en la máquina de
+pruebas.
+
+### 1.48 — Etiquetas de sistema
+La banda del cartucho pone `MEGA DRIVE` en vez de `16-BIT CARTUCHO`,
+y `MASTER SYSTEM` / `GAME GEAR` / `32X` en los suyos. Web con
+etiqueta de sistema por juego.
+
+### 1.47 — Colección por sistema
+Biblioteca > Sistema (Todos / Mega Drive / Master System / Game Gear /
+32X), combinable con favoritos, colecciones y búsqueda, con
+contadores y persistencia. Web igualada.
+
+### 1.46 — Filtros ampliados y shaders revisados
+Once controles separados, presets nuevos (CRT JP/EU, monocromo,
+Game Boy, Nomad, VHS, RF, xBRZ/HQ, pixel perfect), preset propio y
+asignación por sistema/juego. Corregidos rejilla asimétrica, moiré
+LCD, doble scanlines, negros lavados y viñeta excesiva.
+
+### 1.45 — 32X cerrado con nueve juegos
+Pitfall, Virtua Fighter, Chaotix, Shadow Squadron, Virtua Racing
+Deluxe y Star Wars corregidos: espejo SDRAM, Auto Fill, división
+SH-2, caché purge y postincremento.
+
+### 1.44 — Capa 32X visible
+La composición 32X ya no la sobrescribe el render Mega Drive línea a
+línea; T-MEK, Kolibri y Primal Rage completos, Virtua Racing Deluxe
+llega a título.
+
+### 1.43 — Primera ronda 32X amplia
+DMAC SH-2 alcanzable, DREQ0/DREQ1 y funciones del adaptador:
+Knuckles' Chaotix pasa de negro a jugable. Tabla de gráficos,
+rendimiento y audio de nueve juegos.
+
+### 1.42 — 32X jugable
+WDT del SH-2 esclavo, mapa de periféricos internos y división
+corregidos: Star Wars Arcade llega a gameplay en cabina X-Wing.
+
+### 1.41 — Núcleo 32X inicial
+Doble SH-2, framebuffer, paleta, PWM y detección `.32x`. Star Wars
+arrancaba pero quedaba en negro por deadlock de sincronización.
+
+### 1.40 — Game Gear completo
+Ventana 160×144, paleta 12 bits, Start, estéreo por canal,
+detección `.gg` en zip y por cabecera, táctil 1/2/START.
+
+### 1.39 — Master System
+Núcleo SMS nuevo: Z80, VDP modo 4, PSG, mappers, RAM persistente,
+2 mandos, pausa, BIOS opcional y biblioteca etiquetada.
+
+### 1.38 — Shaders y arreglo de carga web
+Pack CRT doméstico / Trinitron / Arcade / PVM / LCD con intensidad y
+señal RGB/S-Video/Composite, foto comparativa con Sonic 2. Web:
+arranca la ROM antes de guardar en biblioteca, sin quedarse en
+«Núcleo listo. Elige una ROM.».
+
+### 1.37 — Menús profesionales, diseño retro intacto
+Archivo / Juego / Biblioteca / Vídeo / Audio / Controles / Emulación /
+Ayuda, opciones en gris por contexto, acentos y atajos escritos,
+copia de seguridad completa y web con ajustes persistentes y slots
+con fecha.
+
+### 1.36 — VDP fino y audio TDM
+Cambios a mitad de línea, CRAM dots, Direct Color DMA y
+multiplexación de operadores del YM2612 con sus latencias reales.
+
+### 1.35 — Combat Cars 2P y norma web
+Corregido el contador HV en entrelazado doble que dejaba Combat Cars
+en negro; dos mandos simultáneos verificados. Desde aquí, cada
+versión `.pyw` va con su versión web para el móvil.
+
+### 1.34 — Entrelazado doble nítido
+Modos CRT / Nítido / Promedio para Sonic 2 2P y Combat Cars, misma
+altura y aspecto sin recortes al entrar en 2 jugadores.
+
+### 1.33 — Overclock, Action Replay y buscador de trucos
+Overclock 68K en vivo, límite de sprites removible, velocidad
+25–200 %, códigos Pro Action Replay y buscador de trucos en RAM.
+
+### 1.32 — Auditoría de audio YM2612
+LFO que conserva posición al apagarse, SSG-EG hold/release, fase PAL
+y remuestreo corregidos; similitud técnica documentada por técnica.
+
+### 1.31 — Calibración PSG/FM
+PSG a −11,0 dB frente a FM completo: la melodía cuadrada deja de
+tapar el lead en «Go Straight» de Streets of Rage 2.
+
+### 1.30 — Profundidad de modulación FM
+La modulación de operadores era la mitad de la real; corregida, el
+primer golpe de «Go Straight» se parece al original.
+
+### 1.29 — Audio Streets of Rage 2
+Key-code obsoleto, FM a media escala frente a DAC, Z80 por rodajas
+de muestra, LFO, envolventes, CSM, latches y ladder corregidos.
+
+### 1.28 — Bloques de precisión y periféricos
+Flags de sprites, DMA Fill CRAM/VSRAM, HV con latch, address error,
+multitap Team Player/EA/J-Cart, audio SSG-EG/ladder/filtro Model 1,
+visor VDP/memoria, ratón y pistolas, runahead, PAR/NTSC, EEPROM
+SPI y mappers sin licencia. Double Dragon, Evander Holyfield y
+Fatal Rewind dejan de salir negros; títulos de biblioteca legibles.
+
+### 1.27 — Sonic 2 2P, pantalla completa y favoritos
+Desentrelazado adaptativo, F11 que agranda el juego de verdad,
+regenerar todas las carátulas y favoritos en `Ctrl+C` sin bloquear
+la búsqueda por letra.
+
+### 1.26 — Audio NTSC de Virtua Racing
+DSP SVP a su reloj real de 23 MHz y más colchón de audio para el
+margen de tiempo real a 60 fps.
+
+### 1.25 — Virtua Racing 2P VS
+Los accesos ciegos del SVP al saltar polígonos avanzan el puntero;
+ambas mitades del VS correctas.
+
+### 1.24 — Geometría Virtua Racing
+Preservar la fracción del acumulador SSP1601: ruedas rectangulares,
+árboles cónicos y pista ancha, confirmado con foto.
+
+### 1.23 — Vectorman, Sonic 2 y torre de Virtua Racing
+Firma del mando de 6 botones en su ciclo correcto (Vectorman vuelve
+a leer el mando), peine de entrelazado de Sonic 2 y latencia DMA
+del cartucho SVP.
+
+### 1.22 — Crash de Virtua Racing Europa
+El búfer de estado crece según el juego; SVP ya no desborda memoria
+al rebobinar. Enter numérico como Start.
+
+### 1.21 — SVP funcional
+Semántica PMC/PMx del SSP1601 corregida: título, menús y carrera de
+Virtua Racing correctos.
+
+### 1.20 — SVP inicial y Sonic 2 2P
+Chip SVP emulado desde documentación, personajes de Sonic 2 en
+ambas mitades y EEPROM de Micro Machines 2.
+
+### 1.19 — Entrelazado doble
+Tiles 8×16 y scroll por campo corregidos con Sonic 2 real.
+
+### 1.18 — Temporización por ciclos
+DMA con duración y busy, FIFO del VDP, eventos por línea/HBlank y
+recompilador con ciclos. Estados anteriores incompatibles.
+
+### 1.17 — Lock-On
+Sonic & Knuckles con cartucho superior, parche de Sonic 2 y SRAM.
+
+### 1.16 — EEPROM generalizada
+Variantes Acclaim, Sega/Capcom, EA y Codemasters/J-Cart con
+persistencia.
+
+### 1.15 — Shadow/highlight, entrelazado, overscan y TMSS
+Efectos de sombra/luz, modos de entrelazado, borde overscan y
+licencia TMSS opcional.
+
+### 1.14 — Mapper SSF
+ROMs de más de 4 MB hasta 32 MB con bancos de 512 KB.
+
+### 1.13 — Mando de 6 botones y jugador 2
+X/Y/Z/Mode, segundo mando por teclado y opciones por juego.
+
+### 1.12 — SRAM y EEPROM persistentes
+Guardado `.sav` junto a la ROM, con respaldo en caché.
+
+### 1.11 — College Slam
+EEPROM I2C Acclaim: deja de salir la pantalla de rayas.
+
+### 1.10 — Cyborg Justice
+Latch de VINT que se limpia al aceptar la interrupción; el juego
+deja de quedarse en negro.
+
+### 1.9 — Coffee Crisis
+BUSACK del Z80 correcto para juegos SGDK.
+
+### 1.8 — Bubble and Squeak, velocidad
+La intro deja de ir a cámara lenta por el contador V.
+
+### 1.7 — Carátulas junto a la ROM
+Imágenes sidecar con prioridad manual > sidecar > automática.
+
+### 1.6 — Trucos, rebobinar y audio
+Game Genie, rebobinado, avance rápido, audio SDL2, tiempo jugado,
+juego aleatorio y copia de seguridad.
+
+### 1.5 — Bubble and Squeak
+Lectura del contador HV corregida; NTSC/auto, PAL con bloqueo de
+región del propio juego.
+
+### 1.4 — Biblioteca completa
+Carátulas manuales y por fotograma, búsqueda, orden, ocultar,
+colecciones, género editable, opciones por juego y pantalla
+completa F11.
+
+## Norma de entrega desde la 1.49
+
+Cada versión nueva se entrega renombrada con su número y con su
+documento:
+
+- `md2win_<versión>.pyw`
+- `md2win_web_<versión>.html`
+- `md2win_<versión>.md` con qué es, cómo se usa, qué cambia y el
+  historial actualizado.
+
+Así siempre se ve de un vistazo qué versión se está probando.

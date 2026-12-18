@@ -4,6 +4,8 @@ Biblioteca y emulador Sega: Mega Drive, Master System, Game Gear, 32X y Mega-CD 
 
 ## Versiones
 
+- [1.66](releases/1.66/md2win_1.66.md) — [escritorio](releases/1.66/md2win_1.66.pyw) · [web](releases/1.66/md2win_web_1.66.html)
+- [1.65](releases/1.65/md2win_1.65.md) — [escritorio](releases/1.65/md2win_1.65.pyw) · [web](releases/1.65/md2win_web_1.65.html)
 - [1.64](releases/1.64/md2win_1.64.md) — [escritorio](releases/1.64/md2win_1.64.pyw) · [web](releases/1.64/md2win_web_1.64.html)
 - [1.63](releases/1.63/md2win_1.63.md) — [escritorio](releases/1.63/md2win_1.63.pyw) · [web](releases/1.63/md2win_web_1.63.html)
 - [1.62](releases/1.62/md2win_1.62.md) — [escritorio](releases/1.62/md2win_1.62.pyw) · [web](releases/1.62/md2win_web_1.62.html)

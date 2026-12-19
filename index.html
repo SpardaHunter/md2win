@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>md2win web 1.71</title>
+<title>md2win web 1.72</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
 header{position:relative;display:flex;gap:6px;align-items:center;padding:6px;background:#1c1c28;flex-wrap:wrap}
@@ -193,6 +193,7 @@ body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-sc
 </style></head><body>
 <header>
 <label class="btn">📂 Abrir ROM<input id="file" type="file" accept=".md,.bin,.gen,.smd,.sms,.gg,.32x,.zip,.7z,.rar,.cue,.chd,.iso,.png,.jpg,.jpeg,.webp" multiple aria-label="Abrir una o varias ROM"></label>
+<button id="driveBtn" type="button" title="Elegir ROM o carpeta en Google Drive">☁️ Google Drive</button>
 <button id="sound" title="Activar sonido" aria-label="Activar sonido">🔇 Sonido</button>
 <button id="pause" aria-label="Pausar o continuar">⏸ Pausa</button>
 <button id="reset" aria-label="Reiniciar el juego">↺ Reiniciar</button>
@@ -264,12 +265,19 @@ body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-sc
 <label>Dirección <input id="dbgAddr" value="FF0000" size="8" aria-label="Dirección hexadecimal"></label>
 <button id="dbgRead" type="button">Leer 256 bytes</button>
 <pre id="dbgOut" style="overflow:auto;max-height:240px;font-size:11px"></pre></details>
+<details id="driveDetails"><summary>Google Drive</summary>
+<p style="max-width:340px">Selector oficial de Google. Requiere tu propio proyecto de Google Cloud (gratis) con Drive API y Picker API activadas: pega aquí Client ID OAuth web, API key y App ID (número de proyecto). Origen autorizado: <code id="driveOrigin"></code>. Solo se pide el permiso <code>drive.file</code>: md2win solo accede a lo que elijas en el selector. Las claves se guardan solo en este navegador.</p>
+<label>Client ID <input id="driveClientId" size="28" autocomplete="off"></label>
+<label>API key <input id="driveApiKey" size="28" autocomplete="off"></label>
+<label>App ID <input id="driveAppId" size="16" inputmode="numeric" autocomplete="off"></label>
+<button id="driveSave" type="button">Guardar configuración Drive</button>
+<div id="driveInfo" aria-live="polite"></div></details>
 <label>Slot de estado (Guardar/Cargar)
 <select id="slot" aria-label="Slot de estado"><option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option><option value="4">Slot 4</option></select></label>
 <div id="slotInfo" aria-live="polite">Elige una ROM para ver la fecha de cada slot.</div>
 </div>
 </details>
-<span>md2win 1.71</span>
+<span>md2win 1.72</span>
 </header>
 <main id="stage"><div id="rot">
 <div id="wrap"><canvas id="screen" width="320" height="224" role="img" aria-label="Pantalla del juego"></canvas><canvas id="gl" width="960" height="672" role="img" aria-label="Pantalla del juego con shader"></canvas><div id="status" role="status" aria-live="polite">Elige una ROM de tu dispositivo. No se sube a ningún servidor.</div></div>
@@ -3600,6 +3608,56 @@ $("file").onchange=async e=>{
     })().catch(()=>{});
   }catch(err){showError("Error: "+(err&&err.message?err.message:err));}
 };
+
+/* Google Drive (Picker oficial): sin credenciales propias no puede
+   funcionar; Google exige Client ID + API key + App ID del proyecto
+   del usuario. Scope minimo drive.file: solo lo elegido en Picker. */
+const DRIVE_EXT=/\.(md|bin|gen|smd|sms|gg|32x|zip|7z|rar|cue|chd|iso|png|jpe?g|webp)$/i;
+let driveToken="",driveTokenClient=null;
+function driveCfg(){return{clientId:(lsGet("driveClientId")||"").trim(),apiKey:(lsGet("driveApiKey")||"").trim(),appId:(lsGet("driveAppId")||"").trim()};}
+function driveInitUi(){const c=driveCfg();$("driveClientId").value=c.clientId;$("driveApiKey").value=c.apiKey;$("driveAppId").value=c.appId;$("driveOrigin").textContent=location.origin;
+ $("driveInfo").textContent=(c.clientId&&c.apiKey&&c.appId)?"Drive configurado en este navegador. Pulsa ☁️ Google Drive para elegir ROM o carpeta.":"Drive sin configurar: crea el proyecto en Google Cloud y pega las tres claves.";}
+$("driveSave").onclick=()=>{lsSet("driveClientId",$("driveClientId").value.trim());lsSet("driveApiKey",$("driveApiKey").value.trim());lsSet("driveAppId",$("driveAppId").value.trim());driveToken="";driveTokenClient=null;driveInitUi();showStatus("Configuración de Google Drive guardada solo en este navegador.");};
+function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector('script[src="'+src+'"]'))return res();const el=document.createElement("script");el.src=src;el.onload=res;el.onerror=()=>rej(new Error("no se pudo cargar "+src+" (¿sin conexión?)"));document.head.appendChild(el);});}
+async function driveApi(path){const r=await fetch("https://www.googleapis.com/drive/v3/"+path,{headers:{Authorization:"Bearer "+driveToken}});if(!r.ok){let m="";try{m=(await r.json()).error.message;}catch(e){}throw new Error("Drive "+r.status+(m?": "+m:""));}return r;}
+async function driveListFolder(id,out,depth){if(depth>6||out.length>=500)return;let page="";
+ do{const q=encodeURIComponent("'"+id+"' in parents and trashed=false");
+  const r=await driveApi("files?q="+q+"&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=200"+(page?"&pageToken="+page:""));
+  const j=await r.json();page=j.nextPageToken||"";
+  for(const f of j.files||[]){if(f.mimeType==="application/vnd.google-apps.folder")await driveListFolder(f.id,out,depth+1);
+   else if(DRIVE_EXT.test(f.name)&&out.length<500)out.push(f);}
+ }while(page&&out.length<500);}
+async function driveDownload(docs){const metas=[];
+ for(const d of docs){if(d.mimeType==="application/vnd.google-apps.folder"){showStatus("Leyendo carpeta de Drive «"+d.name+"»…");await driveListFolder(d.id,metas,0);}
+  else metas.push({id:d.id,name:d.name,mimeType:d.mimeType});}
+ const roms=metas.filter(f=>DRIVE_EXT.test(f.name));
+ if(!roms.length)throw new Error("en la selección de Drive no hay ROMs con extensión compatible");
+ const files=[];let i=0;
+ for(const f of roms){i++;showStatus("Descargando de Drive "+i+"/"+roms.length+": "+f.name);
+  const r=await driveApi("files/"+encodeURIComponent(f.id)+"?alt=media");
+  files.push(new File([await r.blob()],f.name,{type:f.mimeType||"application/octet-stream"}));}
+ const dt=new DataTransfer();files.forEach(f=>dt.items.add(f));
+ const input=$("file");input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));}
+async function driveOpen(e){if(e)e.stopPropagation();unlockAudio();const c=driveCfg();
+ if(!c.clientId||!c.apiKey||!c.appId){$("settings").open=true;$("driveDetails").open=true;
+  showError("Google Drive no está configurado: en Ajustes > Google Drive pega Client ID, API key y App ID de tu proyecto de Google Cloud (Drive API + Picker API, origen "+location.origin+"). Sin eso Google no deja abrir el selector.");return;}
+ try{showStatus("Conectando con Google Drive…");
+  await loadScript("https://accounts.google.com/gsi/client");
+  await loadScript("https://apis.google.com/js/api.js");
+  await new Promise((res,rej)=>gapi.load("picker",{callback:res,onerror:()=>rej(new Error("Picker no cargó"))}));
+  if(!driveTokenClient)driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:c.clientId,scope:"https://www.googleapis.com/auth/drive.file",callback:()=>{}});
+  driveTokenClient.callback=resp=>{if(resp.error){showError("Google Drive: autorización rechazada ("+resp.error+"). Revisa la cuenta y el Client ID.");return;}
+   driveToken=resp.access_token;
+   const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true);
+   new google.picker.PickerBuilder().enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+    .setDeveloperKey(c.apiKey).setAppId(c.appId).setOAuthToken(driveToken).addView(view)
+    .setTitle("Elige ROM o carpeta en Google Drive")
+    .setCallback(data=>{if(data.action===google.picker.Action.PICKED){
+      driveDownload(data.docs||[]).catch(e=>showError("Error de Google Drive: "+(e.message||e)));}})
+    .build().setVisible(true);};
+  driveTokenClient.requestAccessToken({prompt:driveToken?"":"consent"});
+ }catch(e){showError("Error de Google Drive: "+(e.message||e));}}
+$("driveBtn").onclick=driveOpen;driveInitUi();
 $("swapDisc").onchange=async e=>{
   unlockAudio();
   const files=[...e.target.files];e.target.value="";

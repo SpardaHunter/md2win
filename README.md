@@ -1,5 +1,6 @@
 # md2win
 
+- [1.72](releases/1.72/md2win_1.72.md)
 - [1.71](releases/1.71/md2win_1.71.md)
 Biblioteca y emulador Sega: Mega Drive, Master System, Game Gear, 32X y Mega-CD HLE. Escritorio Python/Tkinter y versión web en un solo HTML.
 

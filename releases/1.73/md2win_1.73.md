@@ -1,0 +1,3633 @@
+# md2win 1.73
+
+Biblioteca y emulador retro en un solo archivo, con diseño propio de consola
+16-bit: fondo en perspectiva, cartuchos, logo MD2WIN y pie
+SELECT / PLAY / LOAD / FAV. Núcleo de emulación en C embebido en el propio
+programa, sin dependencias de otros emuladores.
+
+![Biblioteca filtrada por 32X](md2win_1.49_biblioteca_32x.png)
+
+## Descargas de esta versión
+
+Cada versión se entrega siempre con el número en el nombre:
+
+| Archivo | Qué es |
+|---|---|
+| `md2win_1.73.pyw` | Versión de escritorio (Windows / Linux / macOS con Python) |
+| `md2win_web_1.73.html` | Versión web autocontenida para móvil y navegador |
+| `md2win_1.73.md` | Este documento: información y cambios de la versión |
+
+Los nombres sin versión (`md2win.pyw`, `md2win_web.html`) pueden existir
+como copia de la última versión, pero la entrega oficial es la versionada.
+Las imágenes de este documento (`md2win_1.73_*.png` y las de versiones anteriores citadas) van junto al `.md`
+en la misma carpeta para que se vean al abrirlo o subirlo a GitHub.
+
+## Sin BIOS propietaria, sin subir tus juegos
+
+- **No contiene ninguna BIOS propietaria de Sega** ni firmware
+  original de Mega Drive, Master System, Game Gear, 32X o
+  Mega-CD. El arranque de Mega-CD (rutinas CDBIOS/BURAM) y de
+  32X (entrega M_OK/S_OK a los SH-2) se hace con una
+  **implementación HLE propia**, escrita para este proyecto,
+  que reproduce el comportamiento que los juegos necesitan
+  sin usar código ni datos de la BIOS de Sega. Tampoco hace
+  falta que aportes ninguna BIOS: no se pide ni se carga.
+  Es parcial por diseño (ver Límites honestos): un juego que
+  llame rutinas bajas de la BIOS principal no cubiertas
+  puede fallar, y eso se declara en vez de disimularse.
+- **Tampoco incluye juegos.** Carga tus propias copias:
+  cartuchos `.md`/`.bin`/`.gen`/`.smd`/`.sms`/`.gg`/`.32x`
+  (también dentro de `.zip` y `.7z`; `.rar` no, con error
+  claro) y discos Mega-CD `.cue`+`.bin`, `.iso` o `.chd` v5.
+- **Tus ROMs y discos son locales: nada se sube.** En
+  escritorio se leen de tu disco; en la web se ejecutan en
+  tu navegador (WebAssembly) y se leen en tu dispositivo,
+  sin enviarse a ningún servidor. La biblioteca, carátulas,
+  estados y partidas (`.sav`, backup Mega-CD `.brm`) viven
+  en tu equipo o en el almacenamiento local del navegador
+  (IndexedDB/localStorage).
+- **Sistemas**: Mega Drive/Genesis (incl. SVP, Lock-On,
+  multitap), Master System (FM YM2413, paddle/phaser/Sports
+  Pad, gafas 3D), Game Gear (incl. modo SMS), 32X (doble
+  SH-2 con caché real) y Mega-CD / Mega-CD 32X con HLE
+  propio y cambio de disco en caliente.
+- **Controles**: teclado y mando USB reasignables en
+  escritorio (también por juego), multitap Team Player/EA
+  4-Way/J-Cart, pistola, ratón y Sports Pad con ratón/toque;
+  en web, pad táctil multitouch según sistema (en horizontal
+  pequeño y semitransparente, START/MODE en esquinas, con
+  ocultar/mostrar), pantalla completa y rotación.
+- **Guardado**: SRAM/EEPROM persistente, estados con slots
+  (compatibilidad y rupturas declaradas abajo), rebobinado,
+  runahead opcional, trucos Game Genie/PAR y backup RAM
+  Mega-CD exportable/importable en formato Sega `.brm`.
+
+## Qué sistemas emula
+
+- **Mega Drive / Genesis** — núcleo principal: 68000, Z80, VDP modo 5 con
+  shadow/highlight, entrelazado simple y doble, overscan, TMSS opcional,
+  cambios a mitad de línea, CRAM dots y Direct Color DMA; YM2612 con
+  multiplexación de operadores, SSG-EG, LFO, DAC y ladder; PSG calibrado
+  frente a FM. Cartuchos especiales: SVP (Virtua Racing), SSF hasta 32 MB,
+  Lock-On (Sonic & Knuckles), SRAM, EEPROM I2C (Acclaim, Sega/Capcom, EA,
+  Codemasters/J-Cart, NBA Jam TE), SPI/MicroWire de homebrew, mappers
+  Realtec y multicart, `.smd` desentrelazado. Desde la 1.65: open bus/BUSACK, Team Player TL latch, región automática EUROPE/`-50` y opción Japón, fase HINT corregida a la del test de hardware en la 1.70 (decremento en los eventos V=0..224/240; ver Novedades), EEPROM/J-Cart/SRAM corregidos, Lock-On con parche de 256 KB aportado por el usuario y archivos `.7z` en escritorio y web. Barrido del fullset local de 859 cartuchos: ok-render 762 tras el resweep (ver Novedades; ok-render no es «jugable»).
+- **Master System** — Z80 principal, VDP modo 4, scroll, sprites,
+  alturas 192/224/240, IRQ de frame y de línea, PSG, **FM YM2413
+  con sonido** (automático solo en juegos japoneses como en
+  hardware, con selector Siempre/Nunca), efectos a mitad de
+  línea, mappers Sega / Codemasters (detectado por firma) /
+  Korean / MSX con selector manual, región automática PAL en
+  juegos solo-Europa, RAM de cartucho persistente, 2 mandos,
+  **paddle, light phaser y Sports Pad** con ratón/toque (desde la
+  1.67 el Sports Pad es trackball en los 3 juegos oficiales y las
+  **gafas 3D** se componen en anaglifo rojo/cian o lado a lado
+  reteniendo el fotograma de cada ojo; ver Novedades), pausa y BIOS
+  opcional (no se incluye ninguna). Barrido del fullset local de
+  333 cartuchos en la 1.63: 315 ok-render, 0 negros, 0 corruptos
+  (ver Novedades; ok-render no es «jugable»), rebarrido en la 1.64
+  con el mismo resultado final y hash idéntico en 330/333.
+- **Game Gear** — ventana 160×144, paleta de 12 bits, botón Start,
+  estéreo PSG por canal, siempre NTSC 60 Hz; comparte el núcleo
+  SMS. Desde la 1.64: registros VDP de encendido oficiales, mapper
+  Codemasters completo, **modo SMS dentro de Game Gear** para los
+  12 cartuchos SMS en carcasa Game Gear (imagen 256×192/224,
+  Start = Pausa, sin FM, status «Game Gear modo SMS»), EEPROM
+  93C46 de 128 bytes, RAM de Ernie Els (8K), SRAM de Nomo (256
+  bytes) y base de datos propia por sha256 exacto (22 entradas).
+  Barrido del fullset local de 373 cartuchos en la 1.64:
+  ok-render 373/373 en el alcance del barrido, sin regresiones de
+  categoría frente a la 1.63 (ver Novedades; ok-render no es
+  «jugable al 100 %» y el cable link
+  real entre dos consolas no está modelado: desde la 1.67 hay un
+  loopback local de diagnóstico etiquetado, que no es 2 jugadores).
+- **32X** — doble SH-2, SDRAM, framebuffer con paleta y prioridad, modos
+  packed / direct / run-length, Auto Fill, PWM estéreo, DREQ/DMAC, FRT, WDT. Inventario de contrato
+  completo en la 1.61 y ampliado en la 1.62 (ver Novedades). Desde la
+  1.66: detección por cabecera SH-2 en `$3C0` saneada además de
+  «SEGA 32X» en `$100` (también dentro de `.zip`/`.7z`, por el nombre
+  interno), región automática que ya no fuerza PAL por serial `-50`
+  en un 32X detectado, pull-up de TH en los puertos de mando, DMAC
+  con TS/AR/DREQ por canal y registros VDP gateados por FM.
+  Barrido del fullset local de 38 cartuchos en la 1.66: ok-render
+  33/38, adaptador encendido en 38/38 (ver Novedades; ok-render no
+  es «jugable» y no es el 100 %).
+  Probado jugable con Star Wars Arcade, Pitfall, T-MEK, Shadow Squadron,
+  Primal Rage, Kolibri, Knuckles' Chaotix, Virtua Racing Deluxe,
+  Virtua Fighter, Doom (Europa, PAL), Metal Head (Japón/USA),
+  Mortal Kombat II (Europa, ahora NTSC en automático como en
+  hardware), NBA Jam Tournament Edition (World), Tempo retail
+  (Japón/USA) y Darxide (Europa, PAL), estos dos últimos demostrados
+  jugables en la muestra de la 1.65 y con hash idéntico en la 1.66.
+  WWF Raw, World Series Baseball, Sangokushi IV y WWF WrestleMania
+  salen del negro a menús/combate limpios; FIFA Soccer 96 llega a
+  título, pantalla SELECT PASSCODE y menú limpio (cerrado sin
+  parche en la 1.70: las filas de «B» eran el passcode por
+  defecto, no corrupción; sin gameplay demostrado) y
+  Spider-Man, que no estaba atascado: con Start en el momento
+  correcto llega a ciudad 3D, menú START/OPTIONS y gameplay de
+  lucha con HUD en dirigido (ver Novedades 1.68). Desde la 1.69
+  **Motocross Championship es jugable en harness** (título, menú
+  y carrera split-screen con HUD; acelera y cambia posición con
+  input dirigido) y desde la 1.70 **Doom Resurrection también es
+  jugable en harness** (menú vivo, partida en Area 1: avanzar,
+  girar y disparar con diferencial frente a quedarse quieto;
+  ver Novedades 1.70). **ISS Deluxe (Mega Drive) llega a menú y
+  partido** Inglaterra–Francia con reloj desde la 1.70. Desde la
+  1.71 **X-Men (proto, 32X) es jugable en harness** (título
+  «Level 1 / Press start», gameplay Bishop nivel 1 con ninjas
+  acercándose; semántica TRAPA del SH-2 corregida, sin quirk
+  por ROM; ver Novedades 1.71).
+
+- **Mega-CD / Sega-CD con BIOS HLE propia** — sub-CPU 68000 a
+  12,5 MHz, PRG RAM 512 KiB, Word RAM 256 KiB (modos 2M/1M), puerta
+  de comunicación, CDC/CDD, pistas CD-DA con fader, PCM Ricoh
+  RF5C164 de 8 canales, temporizadores e interrupciones, ASIC
+  gráfico de rotación/escala y de fuente, y backup RAM de 8 KiB.
+  **Sin BIOS real**: el arranque IP/SP y las rutinas CDBIOS/BURAM se
+  sintetizan en HLE propio, incluido el estado de puertos de mando
+  que el BIOS deja al entregar el control (TH como salida,
+  `ctrl=$40` en ambos puertos; desde la 1.66, necesario para que
+  Silpheed, Popful Mail y Road Avenger vean Start, porque nunca
+  configuran el registro de control). ASIC de sellos unificado (mapa/sello/
+  repetición reales, traza con signo), Word RAM 2M/1M con vistas
+  dot/cell fieles al manual y backup RAM en formato Sega `.brm`
+  compatible (import/export en escritorio y web). Probado jugable
+  en harness con Sonic CD (Europa), Final Fight CD (Japón y
+  Europa), Shining Force CD (USA), Earthworm Jim Special Edition
+  (Europa), Supreme Warrior (Europa, combinado Mega-CD+32X, con
+  cambio de disco 1→2 en caliente), Road Avenger (USA, FMV/QTE),
+  SoulStar, Batman Returns, Lunar Eternal Blue (USA), Snatcher
+  (narración completa sin salto y voces PCM) y Keio Flying
+  Squadron (película, título, atractivo con fondo y gameplay);
+  Sonic CD incluye su fase especial jugable (ver límites).
+  Escritorio acepta `.cue`+`.bin`, `.iso` y `.chd`
+  v5 (lector propio con FLAC para el audio); web acepta `.cue`+`.bin`,
+  `.iso` y `.chd` v5 **por rangos** (el CHD no vive completo en
+  memoria: caché cruda acotada a 8 MiB, ver límites).
+
+![Sonic CD: título](md2win_1.51_soniccd_titulo.png)
+![Sonic CD: Palmtree Panic](md2win_1.51_soniccd_palmtree.png)
+![Sonic CD: gameplay con anillos](md2win_1.51_soniccd_gameplay.png)
+![Sonic CD en web desde CHD: título](md2win_1.52_soniccd_web_titulo.png)
+![Sonic CD en web desde CHD: gameplay](md2win_1.52_soniccd_web_chd.png)
+![Sonic CD: opening FMV 1](md2win_1.53_soniccd_opening_1.png)
+![Sonic CD: opening FMV 2](md2win_1.53_soniccd_opening_2.png)
+![Sonic CD: opening FMV 3](md2win_1.53_soniccd_opening_3.png)
+
+![Final Fight CD: gameplay](md2win_1.54_finalfight_gameplay.png)
+![Shining Force CD: diálogo](md2win_1.54_shining_dialogo.png)
+![Earthworm Jim: gameplay](md2win_1.54_ewj_gameplay.png)
+![Supreme Warrior Mega-CD 32X: selección](md2win_1.54_supreme_seleccion.png)
+
+![Shining Force CD: batalla controlable](md2win_1.55_shining_batalla.png)
+![Supreme Warrior: gameplay del disco 2 tras cambiar de disco](md2win_1.55_supreme_disco2.png)
+![Road Avenger: gameplay QTE con prompt de dirección](md2win_1.55_road_gameplay.png)
+![Web: escenario girado 90° en pantalla completa](md2win_1.55_web_rotacion.png)
+
+![SoulStar: gameplay con ASIC unificado](md2win_1.56_soulstar_gameplay.png)
+![Batman Returns: conducción con ASIC](md2win_1.56_batman_conduccion.png)
+![Lunar Eternal Blue: gameplay y guardado](md2win_1.56_lunar_gameplay.png)
+![Web: botones de backup RAM Mega-CD](md2win_1.56_backup_web.png)
+
+![Nueve juegos 32X en la 1.49](md2win_1.49_9_juegos_32x.png)
+
+## Requisitos
+
+### Escritorio (`md2win_1.72.pyw`)
+
+- Python 3 con Tkinter (en Windows, el instalador oficial de python.org
+  ya lo trae; el `.pyw` se abre sin consola).
+- Un compilador C para construir el núcleo la primera vez: en Windows,
+  MinGW/gcc o el compilador que el programa detecte; en Linux, `gcc`.
+  El núcleo compilado se guarda en caché y solo se recompila cuando
+  cambia la versión.
+- Pillow es opcional: mejora escalados y shaders en escritorio.
+- ROMs propias en `.md`, `.bin`, `.gen`, `.smd`, `.sms`, `.gg`, `.32x`
+  o dentro de `.zip` o `.7z` (ver Novedades: `.rar` no soportado, con error claro); discos Mega-CD en `.cue`+`.bin` (el `.bin` junto
+  al `.cue`), `.iso` de datos o `.chd` v5. No se incluye ninguna ROM,
+  disco ni BIOS: Mega-CD usa BIOS HLE propia.
+
+### Web (`md2win_web_1.72.html`)
+
+- Un solo HTML autocontenido con el mismo núcleo compilado a
+  WebAssembly. Se abre en el móvil sin servidor.
+- Navegador moderno con WebAssembly: Chrome/Android actual o Safari
+  reciente en iPhone/iPad.
+- Las ROMs se cargan desde el dispositivo y **no se suben a ningún
+  sitio**; la biblioteca, los estados y los `.sav` viven en el
+  almacenamiento local del navegador (IndexedDB/localStorage).
+- Mega-CD web: elige el `.cue` y su `.bin` a la vez, un `.iso` o
+  un `.chd` v5 (cdlz/cdzl/cdfl, sin CHD padre); el disco no se
+  guarda en la biblioteca por tamaño. El CHD se lee **por rangos**
+  del fichero con caché cruda acotada a 8 MiB y prefetch, sin
+  expandirlo a `.bin` ni cargarlo entero: con Sonic CD Europa
+  (338 MB) el heap JS medido en Chromium baja de ~332 MB (1.54) a
+  ~18 MB en gameplay. `.cue`+`.bin` e `.iso` siguen completos en
+  memoria. En iPhone Safari falta la confirmación de Efren: un
+  seek puede vivirse como una espera breve, no como un cuelgue.
+
+## Cómo se usa
+
+### Escritorio
+
+1. Abre `md2win_1.72.pyw`. La primera vez compila el núcleo (unos
+   segundos) y muestra la biblioteca retro.
+2. Añade carpetas o ROMs desde **Archivo**. El programa detecta el
+   sistema por extensión y cabecera, genera carátulas ejecutando cada
+   juego y etiqueta cada cartucho: `MEGA DRIVE`, `MASTER SYSTEM`,
+   `GAME GEAR`, `32X` o `MEGA-CD`.
+3. Navega con flechas o ratón, busca con `Ctrl+F` o `/`, salta por
+   letra pulsándola, marca favoritos con `Ctrl+C` y juega con `Intro`.
+4. Filtra por sistema en **Biblioteca > Sistema**: Todos, Mega Drive,
+   Master System, Game Gear, 32X o Mega-CD. Se combina con favoritos,
+   colecciones manuales y búsqueda, con contadores por sistema.
+5. Región en **Emulación > Región**: Automática / NTSC / PAL / **Japón** (desde la 1.65); la automática pone PAL si la cabecera dice EUROPE o el serial termina en `-50`, salvo en un 32X detectado por cabecera, donde el `-50` no fuerza PAL (Mortal Kombat II y Soulstar X arrancan NTSC; Darxide y Shadow Squadron siguen PAL). Un 32X se detecta también por su cabecera SH-2 aunque el archivo se llame `.bin` o venga dentro de `.zip`/`.7z`; una Mega Drive plana renombrada `.32x` sigue siendo Mega Drive exacta (región, SSF y SVP intactos). Para **Lock-On**, elige el cartucho superior en **Juego > Lock-On** y, para Knuckles en Sonic 2, aporta tu parche de 256 KB en **Juego > Lock-On: parche…** (sin parche avisa y carga Sonic & Knuckles solo; no se inventa ninguna ROM). En web, selecciona a la vez Sonic & Knuckles + cartucho superior (+ parche si es Sonic 2).
+6. En Master System/Game Gear, **Emulación > Mapper SMS/GG** y
+   **Emulación > FM SMS (YM2413)** quedan en automático salvo que
+   quieras forzarlos, y en **Controles > Puerto 1/2** puedes poner
+   **Paddle SMS**, **Light Phaser SMS** o **Sports Pad SMS**
+   (ratón sobre la imagen; el paddle también con
+   Izquierda/Derecha y el Sports Pad es un trackball: mover el
+   ratón desplaza, clic = botón 1, la cruceta también empuja;
+   signo/sensibilidad sin calibrar contra hardware). En
+   **Vídeo > Gafas 3D SMS** eliges anaglifo rojo/cian o lado a
+   lado para los 8 juegos 3D, y en **Controles** el cable link
+   GG tiene un loopback local de diagnóstico (apagado por
+   defecto; no es 2 jugadores). La región automática
+   pone PAL en juegos solo-Europa. Un Game Gear en **modo SMS**
+   (p. ej. Castle of Illusion) se sigue clasificando Game Gear, se
+   ve a pantalla completa 256×192/224 en aspecto 4:3, el status
+   dice «Game Gear modo SMS» y la tecla Start actúa como Pausa.
+7. En un juego Mega-CD/Mega-CD 32X, **Juego > Cambiar disco
+   Mega-CD…** cambia el disco en caliente cuando el juego lo pide
+   (p. ej. Supreme Warrior disco 1→2), sin reiniciar ni perder la
+   partida/backup RAM. **Juego > Exportar/Importar backup RAM
+   Mega-CD** guarda o carga la backup interna como `.brm` Sega
+   (también acepta `.sav` MCD1 de versiones anteriores, que
+   convierte); tras importar, reinicia el juego para que la lea.
+
+### Web
+
+1. Abre `md2win_web_1.72.html` en el navegador del móvil.
+2. Toca **ROM** y elige el archivo (también `.zip` y `.7z`; `.rar` da error claro pidiendo convertir a `.zip`/`.7z`). Para Mega-CD
+   elige el `.cue` y su `.bin` a la vez, o un `.iso`/`.chd` suelto. El juego arranca primero y
+   se guarda en la biblioteca del navegador en segundo plano (los
+   discos no, por tamaño).
+3. Controles táctiles según sistema: Mega Drive/32X completos con
+   X/Y/Z/Mode; Master System 1/2/PAUSA; Game Gear 1/2/START (en
+   modo SMS el botón pasa a **PAUSA** y el status dice «Game Gear
+   modo SMS»). En SMS/Game Gear hay selectores de mapper y FM
+   persistentes y puertos Paddle/Light Phaser/Sports Pad con
+   puntero táctil o de ratón (arrastrar sobre la pantalla mueve
+   el trackball), más selectores de gafas 3D SMS
+   (anaglifo/SBS) y de cable link GG en loopback local.
+4. Si el sonido no arranca, toca el botón 🔊: Safari exige un gesto
+   para desbloquear el audio.
+5. Con un disco Mega-CD cargado aparecen **Cambiar disco** para el
+   cambio en caliente y **💾 Backup RAM** / **📥 Importar backup**
+   para exportar/importar la backup interna `.brm` Sega (también
+   acepta `.sav` MCD1 anterior; tras importar, reinicia el juego). El botón **⟳ Girar** entra en pantalla
+   completa (o vista ampliada en iPhone Safari) girando todo el
+   escenario 0°→90°→180°→270°, con el pad táctil girado con él;
+   el giro se recuerda para la próxima vez. En **horizontal**
+   los controles táctiles son desde la 1.70 más pequeños y
+   semitransparentes, con **START/MODE en las esquinas** sobre
+   cruceta y botones (el centro de la pantalla queda libre), y
+   el botón flotante **🎮 Ocultar/Mostrar** (o la casilla
+   «Controles táctiles» de Ajustes) los quita y los devuelve
+   sin perder la partida; al ocultar se sueltan los dedos
+   seguidos para que ningún botón quede pegado.
+
+## Controles por defecto (escritorio)
+
+Todo reasignable en **Controles**, también por juego.
+
+| Acción | Jugador 1 | Jugador 2 |
+|---|---|---|
+| Dirección | Flechas | I / K / J / L |
+| A / B / C | Z / X / C | N / M / , |
+| X / Y / Z | Q / W / E | U / O / Y |
+| Mode | R | H |
+| Start | Intro (también Enter numérico) | B |
+| Turbo A / B / C | A / S / D | — |
+
+Jugadores 3 y 4 (multitap/J-Cart): fila de números y teclado numérico.
+En Master System: botón 1 = B, botón 2 = C, Pausa = Start. En Game
+Gear: botón 1 = B, botón 2 = C, Start = Start; en un Game Gear en
+modo SMS, Start actúa como Pausa (NMI), como en el hardware. Con Paddle SMS,
+Light Phaser SMS o Sports Pad SMS en un puerto (Controles >
+Puerto 1/2), la mira, la pala o el trackball siguen al ratón
+sobre la imagen (en web, al toque arrastrando); el paddle
+también se mueve con Izquierda/Derecha si el ratón está fuera
+de la pantalla y la cruceta también empuja el Sports Pad.
+
+Atajos del programa: `F11` pantalla completa, `F5` guardar estado,
+`F8` cargar estado, `F12` captura, `P` pausa, `Tab` avance rápido,
+`Retroceso` rebobinar, `Ctrl+F` buscar, `Ctrl+C` favorito, `Esc`
+volver a la biblioteca, `F10` o clic derecho para el menú en pantalla
+completa.
+
+## Menús
+
+Barra siempre visible en biblioteca y jugando, en azul oscuro retro:
+**Archivo / Juego / Biblioteca / Vídeo / Audio / Controles / Emulación /
+Ayuda**. Las opciones que no aplican al contexto aparecen en gris.
+
+- **Archivo**: añadir ROMs/carpetas, copia de seguridad completa
+  (configuración, carátulas, partidas y `.sav`) y restauración sin
+  reiniciar.
+- **Juego**: pausa, reiniciar, estados, avance rápido, rebobinar,
+  velocidad 25–200 %, captura, trucos, buscador de trucos en RAM,
+  **Cambiar disco Mega-CD…** y **Exportar/Importar backup RAM
+  Mega-CD** (solo en juego Mega-CD/Mega-CD 32X).
+- **Biblioteca**: sistema, favoritos, colecciones, orden, carátulas
+  (manual, imagen junto a la ROM o fotograma del juego; regenerar
+  todas), ocultar juegos.
+- **Vídeo**: escala, pantalla completa, aspecto PAR CRT / 4:3 / píxel
+  cuadrado, entrelazado doble (CRT / Nítido / Promedio), overscan,
+  **Gafas 3D SMS** (apagadas / anaglifo rojo-cian / lado a lado) y
+  shaders/filtros.
+- **Audio**: volumen general, ganancias FM/PSG y filtro Model 1.
+- **Controles**: teclado y mando USB, puertos (Mando / Mega Mouse /
+  Menacer / Justifier / Paddle SMS / Light Phaser SMS / Sports
+  Pad SMS), cable link GG en loopback local (diagnóstico, no es
+  2 jugadores) y multitap Team Player / EA 4-Way / J-Cart.
+- **Emulación**: región, mando de 3/6 botones, runahead de 1 fotograma,
+  overclock 68K ×1/×1.5/×2/×3, límite de sprites por línea, TMSS,
+  Lock-On, BIOS Master System, **Mapper SMS/GG** (Auto firma /
+  Sega / Codemasters / Korean / MSX), **FM SMS (YM2413)** (Auto
+  Japón / Siempre / Nunca) y submenú Avanzado (visor VDP/memoria,
+  recompilar a nativo, exportar proyecto).
+- **Ayuda**: controles y acerca de.
+
+## Vídeo, shaders y filtros
+
+Presets CRT doméstico, Trinitron, Arcade, Monitor PVM, LCD portátil,
+CRT japonés 9300K, CRT europeo PAL 6500K, arcade vertical, monocromo
+verde/ámbar, Game Boy, Game Gear LCD, Nomad, TV viejo, VHS, RF,
+xBRZ/HQ aproximado y pixel perfect. Señal RGB / S-Video / Composite.
+
+Once controles separados (scanlines, rejilla, curvatura, bloom,
+sangrado, nitidez, brillo, contraste, saturación, gamma, temperatura)
+con vista previa, preset propio guardable y asignación por sistema o
+por juego, con precedencia juego > sistema > global.
+
+![Comparativa de presets con Sonic 2](md2win_1.49_presets_sonic2.png)
+
+En web los shaders van por WebGL. En escritorio son CPU: a x3 un CRT
+puede bajar de 60 fps en equipos flojos; para medir rendimiento usa
+sin shader o pixel perfect.
+
+## Estados, partidas y trucos
+
+- Estados guardados con slots y fecha (web: slots 1–4), guardado
+  rápido F5/F8, rebobinado de unos 12 segundos y runahead opcional.
+  **Los estados anteriores a la 1.65 son incompatibles**: la cabecera nueva lleva identidad de la ROM; un estado de otra ROM o de una versión anterior se rechaza con mensaje claro sin tocar la máquina en curso (ruptura declarada en 1.65). la SRAM/EEPROM (`.sav`) sí persiste.
+  **Desde la 1.68 los estados 32X y Mega-CD 32X de la 1.67 o
+  anteriores también se rechazan** (el payload crece con el
+  estado de la caché SH-2 real, que viaja guardado/restaurado
+  en los estados nuevos; probado ida y vuelta y rechazo del
+  estado 1.67 sin tocar la máquina). Los estados Mega Drive,
+  Mega-CD sin 32X y SMS/Game Gear no cambian de formato.
+  **Desde la 1.69 los estados 32X y Mega-CD 32X de la 1.68 o
+  anteriores también se rechazan** (el payload crece con el
+  estado SCI cruzado y el retardo de firmware pendiente, que
+  viajan guardados/restaurados; probado ida y vuelta y rechazo
+  del estado 1.68 con mensaje claro). **La 1.70 no cambia el
+  formato de estado**: un estado 32X de la 1.69 carga en la
+  1.70 y al revés, y el de Mega Drive también (el contador
+  HINT ya viajaba guardado); probado ida y vuelta en ambas
+  direcciones y en ISS Deluxe. **La 1.71 tampoco cambia el
+  formato de estado** (solo cambia el vector de TRAPA):
+  estado 32X de la 1.70 carga en la 1.71 y al revés, probado
+  ida y vuelta.
+  Una Mega Drive plana cargada como `.32x` lleva payload Mars en
+  su estado (tamaño distinto del de la misma ROM como Mega Drive).
+  En SMS/Game Gear el estado es v6 desde la 1.67 (acepta v5/v4/v3
+  validando sistema/región/mapper y v2 por sistema; un estado
+  incompatible se rechaza, no se carga corrupto), el backup es por
+  juego (EEPROM Game Gear 128 bytes, Ernie 8K, Nomo 256 bytes,
+  resto 32K, con migración del `.sav` legado de 32K) y ya no se
+  crea un `.sav` vacío todo-$FF en juegos sin memoria de cartucho.
+- SRAM y EEPROM se guardan junto a la ROM o en caché, y viajan en la
+  copia de seguridad. La backup RAM Mega-CD se guarda en formato
+  Sega `.brm` de 8 KiB (compatible con otros emuladores); los
+  `.sav` MCD1 de versiones anteriores se convierten solos.
+- Trucos Game Genie y Pro Action Replay (ROM y RAM) y buscador de
+  trucos en RAM con candidatos, congelar y añadir como código.
+  Ojo: los parches Game Genie pueden disparar la comprobación de
+  checksum de algunos juegos (pantalla roja en Sonic 2); para eso
+  existen los master codes, aceptados como códigos normales.
+
+## Cómo funciona por dentro
+
+- Un solo archivo Python/Tkinter: la interfaz y la biblioteca en
+  Python; el núcleo de emulación en C embebido comprimido dentro del
+  propio `.pyw`, que se compila a librería nativa en el primer
+  arranque y se cachea por versión del núcleo.
+- La web compila ese mismo núcleo C a WebAssembly y lo incrusta en
+  base64 en el HTML, con interfaz táctil, AudioWorklet de baja
+  latencia y biblioteca en IndexedDB.
+- Temporización por ciclos en Mega Drive, DMA/FIFO del VDP, y
+  verificación por regresiones con juegos reales en cada versión.
+
+## Límites honestos
+
+- No es 100 % idéntico al hardware. Lo que queda, dicho claro:
+  - **YM2413**: notas, volumenes y envolventes siguen el manual de
+    Yamaha, pero los 15 instrumentos preset son timbres diseñados en
+    casa a partir de su descripción, no la ROM del chip: la música FM
+    suena con el timbre aproximado, no idéntico. El modo ritmo es
+    simplificado (BD/TOM por seno con caída de tono, resto por ruido).
+  - **Audio YM2612** sin calibración contra una consola real concreta:
+    PSG a −11,0 dB frente a un canal FM pleno (entre las escalas
+    públicas −11,8 y −9,5 dB) y paso bajo de un polo a ~3,4 kHz tipo
+    Model 1. Defendible con documentación, no medido en hardware.
+  - **Caché SH-2 (32X) real desde la 1.68**: 4 KB, 4 vías × 64
+    entradas × 16 B, write-through sin write-allocate, CCR
+    CE/ID/OD/TW/CP/WAY, purga asociativa y array de
+    direcciones/datos como almacenamiento de líneas, limpia en
+    arranque/reset y guardada en los estados. Límites: el
+    reemplazo es invalida-primero + edad saturada, no el
+    pseudo-LRU exacto de 6 bits del SH7604 (quedó fuera sin
+    batería completa), y no hay coste de ciclos por miss, así
+    que los bucles de retardo calibrados para misses siguen
+    acabando antes que en hardware. Un juego que comparta
+    flags en SDRAM sin purgar ni acceso cache-through puede
+    colgarse ahora como en hardware: la batería de nueve no
+    cubre el fullset. Desde la 1.70 **TAS.B bypassa la caché**
+    como en el SH7604 (semáforo multiprocesador; era la causa
+    del menú congelado de Doom Resurrection).
+  - **Timing 32X aproximado**: sin wait states ni contención de bus
+    (toda instrucción SH-2 = 1 ciclo salvo excepción/IRQ), DMA auto
+    instantáneo sin robo de ciclos, DREQ sin cadencia de bus, PWM
+    DREQ1 por sondeo y FEN aproximado (bit1 = 1 en H/VBlank; el
+    modelo «denegado solo durante fill/refresh» no está modelado y
+    cambiarlo sin refresh colgaría Metal Head, que sondea FEN=1).
+    PEN (bit13) sí sigue el manual desde la 1.62: 1 solo en
+    H/VBlank o modo directo. El barrido de 38 cartuchos de la 1.66
+    y los cuatro combinados Mega-CD 32X funcionan en lo declarado
+    en Novedades; un título que sincronice por timing
+    puede divergir.
+  - **WDT 32X sin reset real** (pone WOVF y para el contador; la CPU
+    sigue) y **firmware SH-2 HLE** desde cabecera + M_OK/S_OK sin
+    funciones de firmware: juegos que llamen esas funciones o lean
+    la boot ROM no están ejercitados. FRT sin input capture (ICF).
+    Desde la 1.69 el arranque de cartucho modela un **tiempo de
+    firmware** antes de entregar M_OK/S_OK y saltar al usuario
+    (300 000 ciclos SH-2, ~13 ms; no es una constante de hardware
+    medida, es el orden del trabajo de firmware —seguridad, test
+    SDRAM, checksum, copia— sobre el umbral probado de
+    100k–200k ciclos; el arranque Mega-CD 32X por `_CD_` no se
+    retarda) y el **SCI cruzado** master↔slave con IRQ de
+    recepción (nivel IPRB, vector VCRA; tiempo de transmisión
+    escalado por BRR/SMR sin el divisor exacto de reloj del
+    SH7604 y sin IRQ TXI/TEI/ERI ni DMA por RXI/TXI). El DMA
+    DREQ-PWM avanza por espacio libre del FIFO PWM según destino
+    L/R/mono desde la 1.69.
+    Rama en delay slot: solo la regla de retorno rts/rte está
+    probada con juegos (Surgical); el resto es comportamiento
+    deducido del que dependen Chaotix/VR Deluxe, no tocar sin muestra.
+  - **Master System/Game Gear tras los barridos 1.63/1.64**:
+    «ok-render» (SMS 315/333; Game Gear 373/373 en el alcance del
+    barrido) es renderizar y moverse/sonar con guiones de input de
+    1800/3600 fotogramas, no jugabilidad completa ni gameplay largo
+    probado de cada título. En SMS quedan 16 menús estáticos que el
+    input genérico no navega (dirigidos 3600f en la 1.67:
+    8 progresan a gameplay/escena y 8 quedan en menú/nombre con
+    ese guión, sin patrón de núcleo; ninguno negro ni colgado) y
+    2 homebrew silenciosos (Digger Chan y Pong Master 4k) que no
+    deben sonar: 0 escrituras PSG y sin OUT a PSG en la ROM. La fase intra-línea de
+    IRQ/contador/H es una calibración con los juegos (retardo IRQ
+    de 1 instrucción, fase −1, apertura phaser ±8 líneas,
+    `H=22+x/2`), no una medida en hardware: un título que
+    sincronice por el ciclo exacto puede divergir. El punto de
+    corte mid-line sigue aproximado (granularidad de instrucción).
+    **Sports Pad y gafas 3D están modelados desde la 1.67**
+    (ver Novedades), pero el signo/sensibilidad del trackball no
+    están calibrados contra hardware ni con el ratón real de
+    Efren, y dos Sports Pads a la vez en partido 2P no están
+    probados. El **cable link real entre dos Game Gear sigue sin
+    modelar**: lo que hay es un loopback local etiquetado (la
+    consola se escucha a sí misma) que hace reaccionar a los
+    juegos pero no es 2 jugadores; el diseño honesto sería dos
+    instancias puenteadas por el frontend. Paddle y phaser
+    están probados en harness, falta el veredicto con
+    ratón/toque reales de Efren. La base de datos Game Gear de la
+    1.64 caza solo **sha256 exactos** (22 entradas): otras
+    revisiones o regiones de modo SMS/Codemasters/EEPROM no entran
+    automáticamente. **Guardar en ruta real y continuar en proceso nuevo sí está
+    probado desde la 1.67** en los 3 EEPROM y en Nomo (crear
+    pennant, backup de 48 bytes no-$FF, CONTINUE llega a
+    standings/selección; control sin backup no continúa); no está
+    ejercitado guardar tras jugar un partido ni el EDIT completo.
+    La variante EEPROM
+    sin CS no está modelada y su DO listo es instantáneo. El quirk
+    de Shining Final Conflict [T-Eng] es de hack de traducción, no
+    de hardware, y sin Start sigue en negro en el guion genérico.
+    Korean/MSX/Janggun no tienen autodetección fiable (selector
+    manual) y la región/FM automáticos dependen en parte del
+    nombre del fichero. Falta el veredicto de Efren en Windows e
+    iPhone de esta versión.
+  - **Base de datos de ROMs** pequeña y por título: cubre los casos
+    documentados que se conocen (EEPROM, región PAL de los J-Cart,
+    mando de 3 botones), no todos los cartuchos que existen. NBA Jam
+    original sigue sin EEPROM: su cableado de lectura no está
+    confirmado con la misma solidez que el resto.
+- **Mega Drive tras el barrido 1.65**: ok-render 762/859 es renderizar/moverse/sonar con guiones de 1800 fotogramas, no jugabilidad completa de cada título. Quedan, declarados: Winter Challenge cerrado sin parche en la 1.67 (el RMS a la mitad era divergencia de escena del guión genérico, no nivel de audio; ojo, es Winter Challenge y no Olympic Winter Games; el veredicto de escucha real sigue siendo de Efren), ISS Deluxe desbloqueado en la 1.70 por la fase HINT/V (menú y partido Inglaterra–Francia con reloj en harness, con y sin multitap; los paneles del título son un bitmap foto con dither tal como se descomprime, sin corrupción del núcleo), Gauntlet 4 cerrado sin parche (el negro del input genérico es la transición del attract; menú/select-player/LEVEL 1 renderizan), Super Skidmarks con el registro limpio desde la 1.67 (plano inválido 64×128), Wonder Library en negro (espera Mega-CD, esperable/parcial), Mode 4 de VDP diferido, mapper del multicart Golden `$89000` no implementado (volcado truncado de 256 KB) y open bus como palabra en PC (aproximación probada, no prefetch real). `.7z` con contraseña AES, PPMd/BCJ2/BZip2, multivolumen o discos Mega-CD dentro no se abre (error claro); `.rar` no se abre (ver Novedades). Falta el veredicto de Efren en Windows e iPhone y con un `.7z` real creado por él.
+- **32X tras el barrido 1.66**: ok-render 33/38 es renderizar/
+  moverse/sonar con guiones de 1800 fotogramas más dirigidos, no
+  jugabilidad completa de cada título ni el 100 %. Quedan dos
+  límites declarados, con discriminantes en la 1.71 (ver
+  Novedades): **After Burner Complete** en blanco plano
+  (mecanismo del crash probado —una máscara con bits altos
+  copia segmentos basura sobre COMM/VDP— pero la causa
+  general de esa máscara no está probada; descartados en la
+  1.71 caché/CCR, sync slave-first/pasos pequeños, GBR/SR/
+  boot-delay HLE, región PAL y EA de `mov.w` en delay slot
+  desde el destino de rama; no se enmascara a mano por
+  dirección) y **Soulstar X** (proto) en starfield sin
+  progresión (carrera mailbox + residencia de caché tras un
+  clear de SDRAM; en la 1.71 descartados flush fino, LRU
+  exacto/verdadero, área cacheable, CCR TW/ID/OD, boot sin
+  retardo y caché apagada tipo Pico; sin parche integrable
+  probado). **X-Men (proto) es jugable en harness desde la
+  1.71** (TRAPA #imm = vector directo, semántica SH-2; sin
+  quirk ROMDB), **FIFA Soccer 96 quedó cerrado sin parche en
+  la 1.70**, **Doom Resurrection es jugable en harness desde
+  la 1.70** (TAS.B cache-through) y Motocross desde la 1.69.
+  Spider-Man no estaba atascado (dirigido 1.68). NBA Jam
+  Tournament Edition con título limpio y negro a 1800
+  fotogramas en el dirigido con input (como en la 1.65) y
+  negros tardíos en ruta genérica larga de World Series
+  Baseball y Sangokushi IV (limpios en dirigido). **El
+  desbloqueo 32X sigue en curso, no cerrado** y no se promete
+  el 100 % del fullset.
+- **Coloco DX no es jugable**: a su volcado le falta el OTP del
+  cartucho (56 bytes del sector seguro de la flash, fuera del espacio
+  ROM). Sin un OTP de un cartucho real en el `.sav` el juego no puede
+  descifrar su driver de guardado; ahora el programa avisa de ello en
+  vez de fallar en silencio. No se inventa el dato.
+- **B.O.B.**: Efren observó el 2026-12-16 que ya parece funcionar bien
+  gráficamente. Queda como regresión visual (captura de la 1.50 sin
+  franjas); el antiguo parpadeo de puerta de un fotograma nunca se
+  reprodujo en local y no se afirma causa ni arreglo probado.
+- **Mega-CD HLE es parcial por diseño.** Sin BIOS real, la
+  compatibilidad depende de que el juego use las rutinas CDBIOS/
+  BURAM sintetizadas y no llame rutinas bajas de la BIOS principal
+  no cubiertas. Probados jugables en harness: Sonic CD (Europa,
+  opening FMV completo y Palmtree Panic; la fase especial jugable desde 1.57), Final Fight CD (Japón y Europa),
+  Shining Force CD (USA, batalla controlable y continuar desde
+  backup convertido), Earthworm Jim Special Edition (Europa),
+  Supreme Warrior (Europa, Mega-CD 32X, disco 1→2), Road Avenger
+  (USA, intro FMV y QTE), SoulStar, Batman Returns y Lunar
+  Eternal Blue (USA, continuar y menú de guardado; su ISO de prueba está
+  truncado y pueden faltar voces PCM tardías), **Snatcher**
+  (narración completa sin salto hasta Junker HQ y voces PCM
+  verificadas en TALK; no probado el resto del Act 1) y
+  **Keio Flying Squadron** (película con imagen, título
+  completo, atractivo con fondo, Start y gameplay con
+  disparo/score/Continue y cutscene tras Start Game con paleta
+  natural desde 1.58) y **Corpse Killer (Europa, Mega-CD 32X)**
+  desde la 1.62 (menú y gameplay AIRSTRIP con cruceta y disparo;
+  ojo: el mando que lee es el del **puerto 2**, porque en el puerto 1
+  espera la pistola — dispositivos `JG` en su cabecera —, así que
+  con el mando principal en el puerto 1, o el pad táctil web,
+  parecerá que no responde en el menú). Otros juegos
+  pueden fallar en FMV, ASIC (stamp síncrono con timing/GRON
+  modelado, sin contención Word RAM), PCM o backup. El seek
+  CD-DA es un modelo HLE aproximado (base ~37 ms + distancia). La backup RAM interna es formato Sega `.brm`
+  compatible, los MCD1 anteriores se convierten solos y desde
+  1.58 hay cartucho RAM de 128 KiB siempre insertado con
+  import/export `.brm` (sin interruptor para quitarlo; los
+  juegos que lo sondean cambian de pantalla como con el
+  cartucho real). Los backups viejos de Shining truncados no
+  se recuperan. Los estados Mega-CD anteriores a 1.58 son
+  incompatibles (el cartucho viaja en el estado y el tamaño
+  cambia: se rechazan, no se cargan corruptos); desde 1.58
+  cada estado registra el disco insertado y al cargar con
+  otro disco avisa y pide el correcto antes de tocar nada. Cambiar el disco a mitad de un streaming sin que el
+  juego lo pida puede dejarlo esperando datos que ya no vienen.
+  CHD: solo v5 con codecs cdlz/cdzl/cdfl y sin CHD padre; el ECC
+  de los sectores de datos no se regenera (el juego no lo
+  necesita). Web: el CHD va por rangos con caché de 8 MiB (heap
+  ~18 MB con Sonic CD en Chromium) y `.cue`+`.bin`/`.iso` siguen
+  completos en memoria; falta el veredicto en el iPhone de Efren.
+- Web: el multitap táctil de 4 jugadores a la vez en un móvil no es
+  viable; el pad táctil se asigna a un jugador y los demás van por
+  gamepad Bluetooth/USB o teclado. El visor web es de memoria/CPU
+  (sin tiles/paletas/sprites como el de escritorio).
+- El rendimiento 32X está medido solo en máquina compartida
+  contendida (nueve juegos entre 11,1 y 16,7 ms/fotograma en la
+  1.62; en la muestra de la 1.65, Tempo retail ~10,8 y Darxide
+  ~17,2 ms/fotograma de CPU orientativos, este último sobre el
+  presupuesto de 16,7 ms a 60 Hz y justo bajo el de 20 ms a
+  50 Hz PAL). Son cifras orientativas de esa máquina, no del
+  equipo de Efren: falta su confirmación en Windows e iPhone y
+  no se afirman 60/50 fps en su equipo. El shader
+  CRT de escritorio baja su etapa de pantalla de ~8,4 a ~6,3 ms a
+  960×672 en esa misma máquina; a pantalla completa grande puede
+  seguir capando en equipos lentos.
+
+## Novedades de la 1.73
+
+### Google Drive sin claves: abrir, descargar y cargar
+
+![Botones Google Drive y Abrir carpeta en la web 1.73](md2win_1.73_drive.png)
+
+- Por elección de Efren, se retira el selector Picker y **ya no se
+  pide Client ID, API key ni App ID**, ni quedan campos de claves
+  en Ajustes.
+- **Web**: **☁️ Google Drive** abre Drive en una pestaña nueva para
+  iniciar sesión y descargar la ROM o carpeta; al volver se abre
+  con **📂 Abrir ROM** o el nuevo **📁 Abrir carpeta** local.
+  md2win no accede a Drive ni guarda credenciales.
+- **Escritorio**: igual que antes, Archivo > **Google Drive
+  (carpeta sincronizada)…**.
+- Sin cambios de núcleo: After Burner Complete y Soulstar X siguen
+  sin causa general probada ni parche a ciegas, y se mantiene la
+  comparación completa sistema por sistema.
+
+## Novedades de la 1.72
+
+### Google Drive: elegir ROM o carpeta
+
+![Ajustes de Google Drive en la web](md2win_1.72_drive.png)
+
+- **Web**: botón **☁️ Google Drive** con el selector oficial
+  (Google Picker), multiselección de ROMs y carpetas. Solo se
+  pide el permiso mínimo `drive.file`: md2win solo accede a lo
+  que elijas en el selector, descarga esos archivos a tu
+  navegador y los carga por la misma ruta que «Abrir ROM»
+  (biblioteca, carátulas, Lock-On y discos incluidos). Una
+  carpeta se lee recursivamente (máx. 500 archivos compatibles).
+- **Requiere tu propio proyecto de Google Cloud** (gratis),
+  porque Google exige credenciales por aplicación: activa
+  Drive API y Picker API, crea un Client ID OAuth de tipo web
+  con origen autorizado `https://spardahunter.github.io`, una
+  API key restringida a `https://spardahunter.github.io/*` y
+  `https://docs.google.com/*`, y pega en **Ajustes > Google
+  Drive** el Client ID, la API key y el App ID (número de
+  proyecto). Se guardan solo en tu navegador. Sin eso, el botón
+  lo explica con un error claro en vez de fallar en silencio.
+  La conexión de Google Drive en Muse no transfiere
+  credenciales a esta web: son flujos OAuth distintos.
+- **Escritorio**: Archivo > **Google Drive (carpeta
+  sincronizada)…** añade a la biblioteca la carpeta que
+  sincronice Google Drive para escritorio.
+- Probado en Chromium: sin configurar abre Ajustes con el
+  error exacto y guardar las claves funciona; con Picker
+  simulado, carpeta → listado → descarga → ROM cargada.
+  Acceso/listado/descarga reales validados además con el
+  conector Drive de Muse (carpetas GG/32X/MD/SMS y una ROM
+  Game Gear ejecutada en harness). El Picker real queda
+  pendiente de las credenciales de Efren.
+
+### 32X: After Burner y Soulstar X, discriminantes 1.72
+
+Sin parche integrable y sin prometerlos: en After Burner se
+cerraron IRQ/DMA/DREQ/espejos/firmware/ciclos-miss con blanco
+idéntico y el diagnóstico `mask12` ni siquiera da el título
+correcto; en Soulstar X, un diseño poll-wake por ciclo sin
+pasos extra ni borrow más prefetch SH7604 documentado prueba
+que el clear borra el mailbox ~183 ciclos antes de que el
+slave lea su primer elemento, y la tabla/handler necesarios
+no quedan residentes. Refuerza el límite proto dependiente
+de la referencia. Auditoría comparativa completa sistema por
+sistema (rendimiento, sonido, gráficos, timing, input,
+guardado, formatos, web, opciones, estabilidad) sin mejoras
+de causa probada pendientes de integrar.
+
+## Novedades de la 1.71
+
+Un único cambio de núcleo de causa probada, semántica general
+sin interruptores ni parches por juego: **en el SH-2, el
+inmediato de `TRAPA #imm` ES el número de vector**. Con eso
+**X-Men (proto, 32X) pasa de la pantalla de debug a gameplay
+del nivel 1** en harness, sin quirk ROMDB y sin la decisión
+especial que se le pedía a Efren en la 1.70: la conclusión de
+entonces («el autor confundió inmediato con vector») estaba
+invertida; el autor tenía razón y el error era nuestro.
+Diseño retro intacto, sin menús nuevos. Render ≠ jugable en
+todo lo que sigue y no se promete el 100 % de ningún sistema.
+Se inicia además la **tabla comparativa honesta sistema por
+sistema** que pidió Efren (abajo): solo hechos comprobados,
+sin inventar datos del otro emulador.
+
+![X-Men proto: título Level 1 / Press start to select level](md2win_1.71_xmen_titulo.png)
+![X-Men proto: gameplay Bishop nivel 1](md2win_1.71_xmen_gameplay.png)
+![X-Men proto: ninja rojo acercándose con input dirigido](md2win_1.71_xmen_ninja.png)
+![Web horizontal sin pantalla completa: el juego llena el alto, controles overlay](md2win_1.71_web_horizontal.png)
+
+### 32X: X-Men jugable — TRAPA #imm es el vector
+
+- **Causa probada con manual y traza propia**: el manual
+  SH-1/SH-2 (Hitachi) y las tablas SH7040/SH-2A (núcleo SH-2)
+  definen `TRAPA #imm` (código `11000011iiiiiiii`) como
+  «PC/SR → pila, `(imm × 4 + VBR)` → PC», es decir
+  `PC = *(VBR + imm*4)`, sin desplazamiento. Los «vectores de
+  usuario trap 32–63» de la tabla de excepciones son 32–63
+  porque el software usa inmediatos 32–63, no porque el
+  hardware sume 32. Nuestro `mars.c` hacía
+  `exception(s, 32 + d, -1)`: eso es la semántica del
+  `TRAP #n` del 68000 (vector 32+n, correcta en `cpu.c`),
+  trasplantada por error al SH-2.
+- **El proto lo usa a propósito**: único `C341` alineado de
+  la ROM, en `020219a4` = `TRAPA #65`, tras programar IPRA
+  nivel WDT 4, VCRWDT vector 65 y SR IMASK=4. Entra al
+  dispatch del slave por el vector 65 como si fuera la IRQ
+  WDT y el dispatch selecciona por el IMASK de entrada el
+  scheduler WDT. Ambas tablas de vectores de la ROM llevan
+  los vectores 32–63 a la rutina de debug, 64–71 al dispatch
+  unificado y el 97 a cero: con el `32+d` antiguo caía en el
+  vector 97 = 0 → PC=0 → vagabundeo → debug. Diseño
+  deliberado, no bug del proto.
+- **Parche**: una línea en `mars.c`,
+  `exception(s, (int)d, -1)`, con comentario de manual. Sin
+  ROMDB, sin cambio de formato de estado ni de timing
+  declarado (los ciclos de TRAPA siguen en 4; el manual da
+  8 en SH7040 / 5 en SH-2A según núcleo: anotado en la tabla
+  para la comparación de timing, no tocado sin discriminante).
+  Tampoco se toca el vector de instrucción ilegal (siempre
+  vec4; el hardware distingue vec4 general / vec6 en delay
+  slot: anotado, sin evidencia de impacto en ningún título).
+- **Evidencia A/B** (mismo binario, interruptor diagnóstico
+  en copia aislada): base 1.70 reproducida —título en el
+  fotograma 300, debug en el 450, slave con vec97=1 y un
+  solo TRAPA imm65—; con la semántica correcta, título
+  idéntico en el 300, gameplay Bishop nivel 1 en el 450 y
+  ninja rojo acercándose en el 900 con la ruta de input
+  (diferencial de movimiento/ataque), slave entrando por
+  vec65 (con las IRQ WDT) y vec66/SCI, TRAPA imm65 repetido
+  como parte del scheduler, sin vec97 ni vec4. Sin input se
+  queda en el título: el Start manda. En la integración
+  1.71 se repite con el núcleo final: título f300, Bishop
+  f450, ninja f900 (capturas de arriba, inspeccionadas) y
+  sin input título en f600.
+- **Controles**: 23 títulos 32X con ruta de input de 600
+  fotogramas, base contra semántica nueva —Chaotix, Doom,
+  Kolibri, Doom Resurrection, Motocross, Spider-Man, Space
+  Harrier, Star Wars, Tempo, MKII, NBA Jam, Virtua Racing
+  Deluxe, Virtua Fighter, Shadow Squadron, BC Racers,
+  Blackthorne, Pitfall, WWF Raw, Metal Head, Darxide, FIFA,
+  After Burner y Soulstar X— **todos idénticos en hash,
+  colores y RMS, y ninguno ejecuta TRAPA en esa ruta**.
+  Nadie dependía del `+32`; el riesgo del cambio se limita a
+  títulos que ejecuten TRAPA y en la muestra solo X-Men lo
+  hace.
+
+### Lo que sigue atascado: After Burner y Soulstar X (discriminantes 1.71)
+
+Sin parche en ninguno de los dos: no hay causa general
+probada y no se integra diagnóstico por dirección ni por
+juego. Queda probado qué **no** es, para no repetirlo:
+
+- **After Burner Complete (Japan, USA)** sigue en blanco
+  plano (hash y COMM `ffff` como en la 1.70). Mecanismo ya
+  probado: el loader termina con `mov.w` en delay slot cuyo
+  literal `deae` (así está en la ROM, checksum íntegro) se
+  extiende a `ffffdeae`, se OR-ea en la máscara de segmentos
+  y el consumer itera entradas basura que machacan
+  sysregs/COMM/VDP. El diagnóstico `mask12` (limitar la
+  máscara a 12 bits por dirección) da título PRESS START y
+  cockpit legibles, pero es un parche por dirección: **no
+  se integra**. Descartados en la 1.71 con interruptores
+  aislados, todos con el blanco idéntico: caché apagada y
+  CCR inicial en varias combinaciones (incl. TW/ID/OD; el
+  juego ni escribe CCR ni ejecuta cache-ops antes del
+  crash), sync slave-first y pasos pequeños, GBR/SR/boot-
+  delay HLE, región PAL (bloqueo de región, no arreglo; la
+  referencia confirmada por Efren era la versión Europe),
+  extensión de signo sola, saltar el `mov.w` del delay slot
+  y calcular su EA desde el destino de rama (da título pero
+  cockpit con paleta saturada incorrecta, inspeccionado:
+  descartado por evidencia visual y por semántica SH-2).
+  Ninguna escritura de slave/68K/DMA parchea el literal, la
+  tabla ni la máscara antes del crash. Quedan por
+  discriminar: timing fino SH-2 (1 ciclo/instrucción, slice
+  de 64, skip de bucles de espera, sin coste de miss),
+  niveles/orden de IRQ y su entrelazado con el consumer,
+  DMA/DREQ instantáneo dentro del slice, estado inicial
+  completo de firmware y decode de espejos sysreg en
+  `00004000` (esto último solo no basta).
+- **Soulstar X (proto)** sigue en starfield sin progresión.
+  Cadena probada: el handler del comando `0c` limpia
+  `0x4600` palabras de SDRAM que incluyen mailbox, tabla de
+  comandos, handlers y dispatch; ambos SH-2 solo sobreviven
+  si sus líneas están residentes en caché. Dos eslabones:
+  (1) carrera mailbox por granularidad de sync —el
+  diagnóstico poll-wake llega al comando `10`— y (2)
+  residencia de caché imposible con la secuencia medida: la
+  entrada de tabla del comando `10` se expulsa en el
+  streaming del comando `1c` y el handler nunca se llena
+  antes del clear, sin relectura posterior. Descartados en
+  la 1.71: flush 68K↔SH-2 más fino (empeora), LRU verdadero
+  y exacto, área cacheable ampliada, CCR TW/ID/OD, boot sin
+  retardo (rompe el handshake), slave-first, bus timing y
+  paquete sin caché tipo Pico (ambos SH-2 caen antes).
+  Controles Chaotix/Doom/Kolibri idénticos con esos
+  diagnósticos. Sin caché, el código/tabla borrados tampoco
+  sobrevivirían sin DRC o stubs HLE, así que el gameplay en
+  el otro emulador no demuestra una semántica de hardware
+  que copiar: puede ser un proto dependiente de residencia
+  incidental/DRC. **No hay parche candidato integrable**;
+  siguiente paso defendible si Efren quiere seguir: diseño
+  sync poll-wake con contabilidad completa + prefetch
+  documentado SH7604 y re-medir, o aceptar el límite.
+
+### Web: horizontal sin pantalla completa, texto que se oculta y ajustes auditados
+
+- **Horizontal sin pantalla completa**: en la captura de
+  Efren de la 1.70 el juego salía extremadamente pequeño
+  centrado, con la toolbar arriba y los controles abajo.
+  Ahora, en apaisado bajo (verificado 844×390), la página es
+  una columna de todo el alto: **toolbar compacta de una
+  fila**, el escenario llena **todo el alto disponible** y
+  el canvas llena ese alto conservando el aspecto, con los
+  **controles semitransparentes flotando sobre el juego**
+  (START/MODE en esquinas, ocultar/mostrar y multitouch
+  intactos). Biblioteca y ayuda se ocultan en apaisado bajo
+  —girar a vertical para usarlas—; Abrir ROM sigue en la
+  toolbar.
+- **Texto superior en vista ampliada**: se muestra **5
+  segundos y se auto-oculta con fade**; reaparece al tocar
+  la zona superior del escenario, al girar (botón ⟳ o el
+  móvil) y con cada mensaje nuevo. Los errores no se ocultan.
+- **Ajustes auditados uno a uno** (duda de Efren: ¿aplican
+  al pulsar?): región, overclock, límite de sprites,
+  volumen, filtro/intensidad/señal/alcance y ajustes finos,
+  multitap, mando, jugador del pad táctil, controles
+  táctiles, puertos 1/2, gafas 3D, cable link GG, mapper/FM
+  SMS, trucos, slot y filtros de biblioteca se aplican
+  **inmediatamente sin recargar la página** (región y
+  mapper/FM recargan el juego, como debe ser), **persisten**
+  y sincronizan la UI, ahora con mensaje de confirmación
+  («aplicado: …») en el texto superior. Corregidos en la
+  auditoría: jugador del pad táctil y mostrar/ocultar
+  controles no persistían, el alcance de filtro «global» no
+  reaplicaba el filtro global guardado y el filtro de
+  biblioteca Mega-CD 32X no se restauraba. Verificado en
+  Chromium pulsando cada ajuste y comprobando efecto,
+  persistencia y restauración tras recargar. Ojo: multitap,
+  periféricos y link GG se aplican al instante pero algunos
+  juegos solo los detectan al arrancar (Reiniciar), y eso lo
+  dice el mensaje.
+- **Carátulas en la biblioteca web**: en la 1.70 la
+  biblioteca existía (búsqueda, sistema, colecciones,
+  favoritos) pero **sin imágenes**, aunque el README las
+  prometía. Ahora al jugar se guarda a los 4 s una
+  **miniatura del fotograma** en IndexedDB y se ve en la
+  biblioteca; si seleccionas una **imagen sidecar**
+  (`.png`/`.jpg`/`.webp` con el mismo nombre que la ROM o
+  junto a ella al abrirla) esa manda como carátula y la
+  captura automática no la pisa. Todo local, nada se sube;
+  al borrar un juego se borra su carátula. En horizontal
+  apaisado la biblioteca se oculta para dar el alto al
+  juego: gira a vertical para verla con sus carátulas.
+
+### Tabla comparativa honesta sistema por sistema (iniciada en la 1.71)
+
+Comparación pedida por Efren: todo, sistema por sistema
+—jugabilidad, rendimiento, sonido, gráficos y demás ejes—,
+integrando solo lo probado. Reglas de la tabla: la columna
+de md2win es lo que el código y las regresiones de esta
+versión demuestran; la del otro emulador (PicoDrive vía
+EmulatorJS, la página que Efren cargó) contiene **solo
+hechos comprobados** en esta comparación —caché SH-2 no
+modelada con CCR inerte, arranque HLE sin firmware con
+GBR/VBR/IDL y stubs sintéticos, sync desde el reloj 68K con
+slave primero y pasos pequeños, y que After Burner Europe,
+Soulstar X y X-Men llegan a gameplay allí—; donde no se ha
+comprobado, se dice «no comprobado» y no se afirma nada.
+Sin copiar código ajeno (licencia MAME/no comercial del otro
+núcleo): solo hechos y semántica de hardware, implementación
+propia. La tabla se irá completando sistema por sistema en
+las próximas versiones; esta es la primera pasada, centrada
+en 32X (el frente abierto) con el resto de ejes declarados.
+
+| Sistema / eje | md2win 1.71 (probado) | PicoDrive/EmulatorJS (solo hechos) | Estado / siguiente |
+|---|---|---|---|
+| 32X SH-2 TRAPA | **Corregido en 1.71**: inmediato = vector, `PC=*(VBR+imm*4)`; X-Men jugable en harness | X-Men llega a gameplay sin quirk (confirmado por Efren) | Cerrado con semántica de manual |
+| 32X excepciones | Ilegal siempre vec4 (HW: vec4 general / vec6 delay slot); ciclos TRAPA 4 (manual 8/5 según núcleo) | No comprobado | Anotado; tocar solo con discriminante |
+| 32X caché SH-2 | Real 4 KB 4 vías write-through sin write-allocate, CCR CE/ID/OD/TW/CP, purga asociativa, TAS.B cache-through (1.70); límites: reemplazo edad saturada (no pseudo-LRU exacto), cache-ops NOP, escrituras externas no invalidan la caché propia, sin coste de miss | No modelada: array plano 4 KB, CCR inerte, escrituras directas (coherente por construcción, menos fiel si un juego depende de caché/TW) | Soulstar demuestra que ni con ni sin caché basta; no copiar el modelo plano sin prueba |
+| 32X sync 68K↔SH-2 | Ráfagas de 1024 ciclos, slices de 64 master primero, skip de espera/SLEEP, 1 ciclo/instrucción; flush en interacción 68K/línea/audio/estado | Desde reloj 68K, slave primero, pasos pequeños, poll COMM despierta | Riesgo md2win: entrelazado COMM/IRQ/DMA cuantizado; After/Soulstar pendientes de timing fino |
+| 32X arranque | Firmware HLE desde cabecera `$3D4`, stacks y VBR de cabecera, SR=`F0`, GBR=0, CCR=1, retardo de firmware 300k ciclos (1.69), M_OK/S_OK+checksum | HLE sin firmware: vectores/stubs sintéticos (go/IDL), GBR/VBR fijados en C | En X-Men no era la causa (VBR y SCI ya correctos); en Soulstar quitar el retardo rompe el handshake |
+| 32X gráficos/sonido | Packed/direct/RLE, bit de prioridad de paleta, FM gatea FB/paleta/VDP por lado, espejos sysreg `00004000`/`20004000` iguales; PWM estéreo con FIFO de 3 e IRQ por contador, tick por slice de 64 | No comprobado en detalle (solo que los tres títulos citados renderizan gameplay allí) | Comparar paleta/prioridad y PWM con capturas cuando toque el frente gráfico/sonoro |
+| Mega Drive | 68000/Z80/VDP modo 5 shadow/highlight, entrelazado, mid-line, DMA/FIFO, HINT fase de hardware (1.70), SVP, SSF, Lock-On, SRAM/EEPROM I2C, Team Player; fullset local 859, ok-render 762 (no = jugable) | No comprobado en esta comparación | Re-barrido y rutas dirigidas con el núcleo final cuando cierre 32X |
+| Master System | Z80, VDP modo 4, FM YM2413 (timbres preset aproximados, no ROM del chip), mappers Sega/Codemasters/Korean/MSX, paddle/phaser/Sports Pad, gafas 3D anaglifo/SBS; fullset 333, ok-render 315, 0 negros | No comprobado | Sports Pad sin calibrar contra hardware; fase intra-línea calibrada con juegos, no medida |
+| Game Gear | Ventana 160×144, paleta 12 bits, estéreo PSG, modo SMS en carcasa GG, EEPROM 93C46; fullset 373, ok-render 373/373 en el alcance del barrido | No comprobado | Link real entre dos consolas no modelado (loopback local etiquetado) |
+| Mega-CD / combinado | BIOS HLE propia (parcial por diseño), sub-68K, Word RAM 2M/1M, CDC/CDD, CD-DA, PCM RF5C164, ASIC, backup `.brm`, cartucho RAM 128 KiB, cambio de disco en caliente; batería de 28 casos en cada versión | No comprobado | No prometer 100 % fullset Sega CD sin probarlo todo; HLE sigue parcial en juegos no probados |
+| Latencia input / frame pacing / VSync / audio sync | Escritorio: runahead opcional de 1 fotograma (menos latencia, más CPU), rebobinado ~12 s; web: AudioWorklet de baja latencia, audio desbloqueado por gesto en Safari. Sin medición de latencia extremo a extremo ni de pacing/VSync contra hardware en esta versión | No comprobado | Pendiente medir con el equipo/iPhone de Efren; no afirmar cifras |
+| VDP mid-line / DMA / IRQ / caché / contention | Mid-line y DMA/FIFO modelados, IRQ HINT/VINT con fase corregida (1.70); sin wait states ni contención de bus 32X, DMA auto instantáneo sin robo de ciclos, sin coste de miss de caché | No comprobado (salvo caché SH-2 no modelada, arriba) | Contention/timing fino es el frente abierto de After Burner |
+| Guardado: SRAM/EEPROM/estados/RAM cart/backup | `.sav` SRAM/EEPROM persiste entre versiones; estados con identidad de ROM, rupturas declaradas (pre-1.65, 32X ≤1.68) y compatibilidad 1.70↔1.71 probada; backup Mega-CD `.brm` Sega + cartucho RAM import/export; GG EEPROM/Ernie/Nomo por juego | No comprobado | RAM cart sin interruptor para quitarlo; Coloco DX bloqueado sin OTP real (no se inventa) |
+| Formatos: ZIP/7z/CHD/multi/lock-on/mappers/regiones | `.zip`/`.7z` escritorio+web (`.rar` error claro; 7z con AES/PPMd/BCJ2/multivolumen no), CHD v5 cdlz/cdzl/cdfl sin padre (web por rangos, caché 8 MiB), `.cue`+`.bin`/`.iso`, multi-disco en caliente, Lock-On con parche del usuario, mappers y región automática EUROPE/`-50`/Japón | No comprobado | Falta `.7z` real creado por Efren por probar |
+| Input: multitap/pistola/ratón/Sports Pad/link GG/multitouch | Team Player/EA 4-Way/J-Cart, Menacer/Justifier, Mega Mouse, paddle/phaser/Sports Pad con ratón/toque, link GG loopback (no 2P); web multitouch verificado en Chromium, controles horizontales pequeños/semitransparentes con ocultar/mostrar (1.70) | No comprobado | Multitap táctil 4P en un móvil no viable (pad a 1 jugador); verdictos de Efren pendientes |
+| Web: arranque/fullscreen/rotación/Safari/batería | HTML autocontenido WASM, biblioteca IndexedDB, fullscreen/rotación 0/90/180/270 con pad girado, CHD por rangos (~18 MB heap con Sonic CD en Chromium); Safari/iPhone sin confirmación completa de Efren; consumo de batería no medido | EmulatorJS en navegador es la referencia que Efren cargó; resto no comprobado | Pendiente su iPhone: audio sync, unlock Safari, multitouch/fullscreen/rotación reales |
+| Shaders/overclock/cheats/rewind/runahead/filtros | Presets CRT/LCD/etc. con 11 controles (web WebGL, escritorio CPU: CRT puede capar fps), overclock 68K ×1/×1.5/×2/×3, Game Genie/PAR + buscador en RAM (ojo checksum/master codes), rewind ~12 s, runahead 1f, filtro Model 1 y ganancias FM/PSG | No comprobado | Medir rendimiento sin shader o pixel perfect; YM2612 sin calibrar contra consola real |
+| Estabilidad rutas largas / fullset | Regresiones por versión con juegos reales (MD9, muestra MD, SMS/GG, 32X nueve+muestra, Mega-CD 28) y barridos fullset locales SMS 333 / GG 373 / MD 859 / 32X 38 en sus versiones; ok-render ≠ jugable y rutas largas pueden divergir (negros tardíos declarados) | Solo los tres títulos 32X citados a gameplay | Misma metodología sistema por sistema tras cerrar 32X, como pidió Efren |
+
+### Verificado (regresiones de la 1.71)
+
+- **X-Men dirigido con el núcleo final**: título f300, gameplay
+  Bishop f450, ninja acercándose f900 (capturas inspeccionadas,
+  arriba); sin input se queda en título f600. Controles de 23
+  títulos 32X idénticos base contra semántica nueva (ninguno
+  ejecuta TRAPA en esa ruta).
+- **Mega Drive**: MD9 exacto (nonblack esperados, MD9 OK) y
+  muestra de 10 (Gauntlet, RBI, ISS, Micro Machines 2 J-Cart,
+  Cannon Fodder ratón, Back to the Future III, SSF2, Virtua
+  Racing SVP, Sonic & Knuckles, Skidmarks) con nb/RMS idénticos
+  a la 1.70; Lemmings 2 y Winter Challenge hash idénticos a la
+  1.70.
+- **SMS/Game Gear**: muestra idéntica a la 1.70 (hash/RMS);
+  Sports Pad (3 juegos, move≠quieto), Zaxxon 3D ojos
+  anaglifo/SBS y link loopback con valores idénticos a la 1.70
+  (incluido su FALLOS 1 preexistente del script en Columns
+  loopback, igual en ambas).
+- **32X**: nueve juegos hash/RMS idénticos a la 1.70; muestra
+  Space Harrier/Tempo/MKII/NBA Jam y controles
+  Chaotix/Doom/Kolibri idénticos; Motocross carrera y
+  Spider-Man gameplay idénticos; Doom Resurrection move/still
+  idénticos a la 1.70 (diferencial de movimiento). After
+  Burner sigue blanco y Soulstar X en starfield, como
+  declarado.
+- **Mega-CD**: batería de 28 casos, 28/28 exit 0 (Sonic CD,
+  Final Fight JP/EU, Shining Force guardar/continuar/control,
+  Lunar guardar/continuar/Japón, Snatcher sin salto, Keio,
+  Silpheed, Fahrenheit, Ecco, Popful, Supreme Warrior swap
+  1→2, Surgical Strike y Night Trap 1/2 Mega-CD 32X, entre
+  otros). Frente a la 1.70: 399/410 PNG y 27/28 WAV
+  idénticos; difieren solo Road Avenger QTE (11 PNG + WAV,
+  misma escena FMV viva desplazada en fase, RMS 4559,0→4554,1,
+  captura inspeccionada: cockpit QTE correcto, sin negro ni
+  corrupción).
+- **Estados**: formato sin cambio; estado 32X 1.70 carga en
+  1.71 y al revés (hash tras +600 idéntico al de la 1.70),
+  ida/vuelta 1.71 e ISS Mega Drive ida/vuelta con hash igual.
+- **GUI escritorio** (Xvfb, diseño retro intacto, captura
+  inspeccionada): launcher, menús Sports Pad/3D/link y
+  Chaotix jugando; GUI171 OK. **Selftest** con caché fría:
+  AUTOPRUEBA OK (núcleo compilado desde el PAYLOAD 1.71).
+- **Web Chromium** (móvil 390×844 y horizontal 844×390,
+  capturas inspeccionadas): vertical sin regresión; horizontal
+  sin pantalla completa con canvas 465×349 llenando el alto
+  disponible (toolbar compacta de 41 px, aspecto 4/3, pad
+  overlay semitransparente, START en esquina), multitouch
+  152→24 en vertical/horizontal/pantalla completa,
+  ocultar/mostrar, texto superior auto-ocultado a los 5 s
+  (opacidad 0) y reaparecido al tocar la zona superior,
+  carátula automática y sidecar visibles en biblioteca, y
+  auditoría de ajustes pulsando cada uno con efecto
+  inmediato, persistencia y restauración tras recargar:
+  AUDIT_AJUSTES OK, errores [], WEB171 OK.
+
+
+### Pendiente y límites de esta fase
+
+- After Burner y Soulstar X siguen sin causa general
+  probada (discriminantes arriba); no se promete el 100 %
+  del fullset 32X ni de Sega CD.
+- Pendiente el veredicto de Efren en su Windows/iPhone:
+  X-Men jugable, ISS/Doom Resurrection de la 1.70, fps 32X,
+  controles web horizontales, audio sync y unlock de Safari.
+- La tabla comparativa queda iniciada y honesta: se
+  completará sistema por sistema integrando solo lo probado
+  (rendimiento, sonido, gráficos y demás ejes), sin copiar
+  código ajeno ni subir ROMs a sitios de referencia.
+
+## Novedades de la 1.70
+
+Dos cambios de núcleo de causa probada, semántica general sin
+interruptores ni parches por juego —**fase HINT/V de Mega
+Drive** y **TAS.B cache-through en SH-2**—, más la **web
+táctil horizontal** que pidió Efren al ver que los botones
+tapaban la pantalla. Diseño retro intacto, sin menús nuevos.
+Render ≠ jugable en todo lo que sigue y no se promete el
+100 % de ningún sistema.
+
+![ISS Deluxe: menú OPEN GAME](md2win_1.70_iss_menu.png)
+![ISS Deluxe: partido Inglaterra–Francia con reloj](md2win_1.70_iss_partido.png)
+![Doom Resurrection: partida en Area 1](md2win_1.70_doomres_gameplay.png)
+![Web horizontal: controles pequeños y semitransparentes, START/MODE en esquinas](md2win_1.70_web_horizontal.png)
+
+### Mega Drive: ISS Deluxe a menú y partido — fase HINT/V
+
+- **Causa probada**: no era Team Player, pad, región ni
+  SRAM. Tras PRESS START el juego espera a que cambie un
+  contador que solo incrementa su handler HINT si al entrar
+  el byte V vale exactamente `$5A` (programa reg10=`$5A` cada
+  frame). Nuestra fase antigua disparaba ese HINT en la línea
+  91 con V=`$5C`, así que el contador no subía nunca y el
+  título quedaba colgado con el VINT vivo.
+- **Arreglo general**: el contador HINT decrementa en los
+  eventos V=0..224 (V28) / V=0..240 (V30), justo tras subir V
+  —el modelo del test de hardware SpritesMind—: en nuestra
+  numeración, fin de la última línea de VBlank y fin de las
+  líneas activas 0..223/239, sin recarga en la línea 0.
+  Recarga en VBlank y al expirar; escribir reg10 no recarga.
+  Con reg10=1 sigue disparando en V impares (Lemmings 2
+  espera `$CF`) y con reg10=`$5A` dispara en V=`$5A`.
+- **Evidencia en harness**: título → menú OPEN GAME →
+  navegación → Inglaterra/Francia → estadio → partido con
+  reloj 5:00→4:59 y jugadores/HUD/radar en movimiento
+  (capturas inspeccionadas; confirmar es C, como dice la
+  leyenda en pantalla). Sin input va a la demo attract:
+  diferencial probado. También en NTSC y con mando de
+  3 botones. Límite honesto: el instante intra-línea del
+  HINT sigue siendo nuestro evento HBlank aproximado, no
+  H=`$86` exacto; lo corregido es la línea/V, que es lo que
+  este juego comprueba.
+- **Vigilancia de fase**: Lemmings 2 y Winter Challenge
+  cambian de hash por el desplazamiento de fase del raster/
+  driver HINT (menú y select-event correctos en ambos,
+  capturas inspeccionadas); sin referencia de hardware de
+  audio no se declara regresión ni mejora en Winter. El
+  resto de controles HINT/HV (Gauntlet, RBI, Sonic, Bubble,
+  Combat Cars, Sunset Riders) quedan idénticos.
+
+### 32X: Doom Resurrection jugable — TAS.B bypassa la caché
+
+- **Causa probada**: el mezclador de sonido compartido
+  master/slave reclama cada canal con un spinlock TAS.B
+  sobre SDRAM. Nuestro TAS.B era cacheable desde que la
+  caché real se activó en la 1.68: la línea del slave
+  quedaba en `0x80`, el desbloqueo del master en SDRAM le
+  era invisible sin coherencia y su TAS reescribía `0x80`
+  millones de veces —semáforo bloqueado para siempre y menú
+  New Game congelado esperando el ack del comando 6—.
+- **Arreglo general**: el ciclo read-modify-write de TAS.B
+  siempre bypassa la caché, como dice el manual SH (es el
+  semáforo multiprocesador): dirección cacheable se ejecuta
+  cache-through; el resto (CCR, estados, timing declarado)
+  no cambia.
+- **Evidencia en harness**: menú vivo y partida en Area 1
+  (spawn AMMO 50 / HEALTH 100 %); con input dirigido
+  avanzar/girar/disparar llega a AMMO 41 / HEALTH 41 %,
+  mientras quedarse quieto sigue en spawn 50/100 %:
+  diferencial move/still probado, capturas inspeccionadas.
+  Controles Chaotix/Doom/Kolibri idénticos en hash.
+
+### Web: controles horizontales que no tapan la pantalla
+
+- En horizontal bajo (móvil apaisado, también pantalla
+  completa y giro 90/270) cruceta y botones son **más
+  pequeños y semitransparentes** (fondo ~42–45 % de opacidad,
+  pulsado bien visible), y **START/MODE salen del centro a
+  las esquinas**, sobre cruceta y botones: el centro del
+  juego queda libre.
+- Botón flotante **🎮 Ocultar/Mostrar** en horizontal y
+  pantalla completa, sincronizado con la casilla «Controles
+  táctiles» de Ajustes (que también sirve en vertical). Al
+  ocultar se sueltan los dedos seguidos: ningún botón queda
+  pegado.
+- Solo CSS/posición y el interruptor: el código multitouch
+  por pointerId no se toca. Verificado en Chromium móvil
+  horizontal y vertical (ver Verificado); falta el veredicto
+  en el iPhone de Efren.
+
+### Cierres sin parche y lo que sigue atascado
+
+- **FIFA Soccer 96 cerrado sin parche**: las filas `BBBB…`
+  eran la pantalla SELECT PASSCODE con los índices por
+  defecto a cero (tabla de passcode sin vocales, `tabla[0]=B`,
+  primera B amarilla de cursor), no corrupción de menú ni de
+  texto. La misma ruta llega a menú limpio SELECT MODE /
+  FRIENDLY / LEAGUE / TOURNAMENT / PLAYOFFS / OPTIONS /
+  RESTORE. Render de passcode/menú probado; jugabilidad
+  completa no declarada.
+- **After Burner sigue en blanco, mecanismo probado sin
+  causa general**: una máscara de paleta `ffffdeae` hace que
+  el consumidor copie segmentos basura sobre COMM/VDP y
+  machaque el estado (blanco desde el fotograma 33). Un
+  diagnóstico que enmascara a 12 bits llega a título y
+  cockpit, pero es un AND por dirección concreta y **no se
+  integra** como arreglo: falta probar por qué en hardware
+  esa máscara difiere.
+- **X-Men (proto) sigue en debug, quirk pendiente de
+  Efren**: ambas tablas de vectores de la ROM tienen el
+  vector 97 a cero y el código hace TRAPA #65 esperando
+  entrar como la IRQ WDT de vector 65 (el autor confundió
+  inmediato con vector; debió ser TRAPA #33). No hay
+  semántica general que lo justifique sin inventar datos
+  del juego: solo un quirk explícito por ROM, **no aprobado
+  y no integrado**.
+- **Soulstar X reabierto, causa parcial probada**: carga en
+  otro emulador (Efren), así que el cierre de la 1.69 como
+  proto roto queda retirado. Lo probado: el master limpia
+  SDRAM incluido el mailbox antes de que el slave lea sus
+  17 palabras (carrera por granularidad de sincronización)
+  y la residencia en caché de tabla/handler tras el clear
+  decide quién sobrevive; un modelo poll-wake + prefetch de
+  diagnóstico avanza hasta el comando siguiente con
+  controles idénticos, pero tal cual no es integrable sin
+  un diseño de sincronización con contabilidad de ciclos.
+  Sin parche en la 1.70 y sin declarar título/gameplay.
+
+### Verificado (regresiones de la 1.70)
+
+- Dirigidos: ISS menú OPEN GAME (f2400) y partido Inglaterra-Francia
+  0-0 con reloj 4:59 (f6000, capturas inspeccionadas); Doom
+  Resurrection con movimiento AMMO 41 / HEALTH 41 (f3900) frente a
+  quieto en spawn 50/100. Jugables en harness.
+- Mega Drive: regresión de 9 casos exacta; muestra amplia con
+  píxeles no negros idénticos (RMS varía décimas por la fase en
+  Gauntlet/Skidmarks). Lemmings 2 y Winter Challenge: menú/selección
+  correctos, hash distinto por la nueva fase HINT (Winter mismo
+  hash de imagen, RMS 501.0 a 501.8). Sports Pad/3D: valores
+  idénticos a la 1.69 (el «FALLOS 1» de ese script ya salía en
+  la 1.69 con los mismos valores: es su criterio de ojos, no
+  una regresión).
+- Master System/Game Gear: muestra idéntica a la 1.69.
+- 32X: nueve juegos con hash/RMS idénticos a la 1.69; muestra
+  Space Harrier/Tempo/Mortal Kombat II/NBA Jam y controles
+  Chaotix/Doom/Kolibri idénticos; Spider-Man idéntico; Motocross
+  sigue en carrera split-screen.
+- Mega-CD/combinado: batería de 28 casos completa, 385/410 PNG y
+  25/28 WAV idénticos a la 1.69; Silpheed (19 PNG) y SoulStar
+  (6 PNG) difieren por desplazamiento de fase de la escena viva
+  (capturas comparadas, misma escena), Night Trap WAV con mismo
+  tamaño/RMS y fase de muestras desplazada. Sin pantallas negras
+  ni corrupción nueva.
+- Estados guardados: 1.69 a 1.70 y vuelta cargan (mismo tamaño
+  de payload); ida/vuelta 32X e ISS con hash idéntico tras
+  cargar y avanzar 600 fotogramas.
+- Escritorio: GUI real en Xvfb con diseño retro intacto,
+  Chaotix abierto por la ruta real y menús Sports Pad/3D/link
+  invocados; autoprueba `--selftest` con caché fría OK.
+- Web: controles táctiles verificados en Chromium móvil
+  vertical y horizontal, también a pantalla completa
+  horizontal (pequeños/semitransparentes —cruceta 47 px y
+  botones 45 px a 844×390, fondo al 42–45 %—, START/MODE en
+  esquinas, ocultar/mostrar sincronizado con Ajustes y
+  multitouch START+derecha+B soltando un dedo sin soltar los
+  demás; capturas inspeccionadas, errores de consola []).
+  Pendiente el veredicto en el iPhone de Efren.
+
+### Pendiente y límites de esta fase
+
+- After Burner (causa general de la máscara), X-Men (quirk
+  por decidir por Efren) y Soulstar X (modelo de
+  sincronización/prefetch/arbitraje) siguen abiertos; el
+  desbloqueo 32X no está cerrado y no se promete el 100 %.
+- Fase HINT: Lemmings 2/Winter cambian de hash por fase
+  (menús correctos); el instante intra-línea sigue
+  aproximado. Falta el veredicto de Efren en Windows/iPhone:
+  ISS y Doom Resurrection en su equipo, fps 32X con caché
+  real + TAS, y los controles web horizontales en su móvil.
+- Estados: la 1.70 no cambia el formato (1.69↔1.70 carga en
+  ambas direcciones); los rechazos declarados de versiones
+  anteriores siguen igual.
+
+## Novedades de la 1.69
+
+Tres cambios integrados, solo los de causa probada, todos
+semántica general 32X sin interruptores ni parches por juego:
+**DMA DREQ-PWM con ritmo**, **tiempo de firmware** en el
+arranque SH-2 y **SCI cruzado** master↔slave. Diseño retro
+intacto, sin menús nuevos. Render ≠ jugable en todo lo que
+sigue y no se promete el 100 % de ningún sistema.
+
+![Motocross Championship: título PRESS START](md2win_1.69_motocross_titulo.png)
+![Motocross Championship: carrera split-screen con HUD](md2win_1.69_motocross_carrera.png)
+![Doom Resurrection: título](md2win_1.69_doomres_titulo.png)
+![Doom Resurrection: menú New Game sobre gameplay con HUD](md2win_1.69_doomres_menu.png)
+
+### 32X: Motocross jugable — tiempo de firmware en el arranque
+
+- **Causa probada**: el master SH-2 pone FM=1 nada más arrancar
+  y espera COMM0=5; el init del 68K limpia FM después. Nuestro
+  HLE arrancaba el código de usuario SH al instante de escribir
+  RES, antes de que el 68K acabara su init, así que el `bclr`
+  del 68K borraba el FM del SH y quedaba FM=0 para siempre:
+  logo SEGA estático con música, sin escrituras al framebuffer.
+  En hardware el firmware tarda (seguridad, test/limpieza
+  SDRAM, checksum, copia) y el usuario arranca después de esos
+  `bclr`, con su FM sobreviviendo. Umbral medido con
+  discriminante: 100k ciclos SH sigue en logo, 200k–2M título
+  limpio.
+- **Modelo integrado**: tras RES de cartucho, la ejecución de
+  usuario y la entrega de M_OK/S_OK esperan un tiempo de
+  firmware fijo de **300 000 ciclos SH-2 (~13 ms, menos de un
+  fotograma)**. No se presenta como constante de hardware
+  medida: es el orden del trabajo de firmware, sobre el umbral
+  probado con margen. Entregar M_OK al instante con el usuario
+  parado rompía Chaotix y Virtua Fighter (negro: el 68K sigue
+  tras M_OK y espera respuesta SH fuera de su ventana), por eso
+  el handshake llega al final del retardo como en hardware. El
+  arranque Mega-CD 32X por `_CD_`, con el 68K ya inicializado,
+  no se retarda. El resto pendiente viaja en los save states.
+- Resultado dirigido: título PRESS START y menú
+  MODE/PLAYERS/LEVEL/MUSIC limpios, selección de moto y
+  **carrera split-screen con HUD TIME/LAPS/SPEED**; con B
+  acelera y cambian velocidad y posición frente a no acelerar
+  (diferencial de input): **jugable en harness**, sin afirmar
+  partida completa.
+
+### 32X: Doom Resurrection llega al menú — DMA DREQ-PWM con ritmo
+
+- **Causa probada**: el slave programa DMA1 con DREQ PWM para
+  316 muestras; nuestro `dma_run` transfería 4 palabras por
+  slice de 64 ciclos y el bloque acababa en ~5k ciclos cuando
+  el ritmo real lo marca el PWM (ciclo 1045, FIFO de 3): la IRQ
+  de fin de DMA se repetía sin parar, el slave nunca volvía a
+  limpiar COMM2 y el master esperaba para siempre tras S_Init
+  (negro).
+- **Arreglo general**: el DMA DREQ-PWM solo transfiere cuando
+  el FIFO PWM destino puede aceptar, revisado por
+  transferencia según destino —`$4034`=L, `$4036`=R,
+  `$4038`=mono (ambos), y una transferencia larga a L/R escribe
+  dos registros—; si el FIFO está lleno no transfiere en ese
+  slice y se reintenta tras el tick PWM. Es la semántica del
+  pin DREQ1, sin tope fijo. WWF WrestleMania, otro usuario de
+  DMA→PWM en el slave, progresa más en la intro que en la 1.68
+  en la misma ruta.
+- Resultado: título DOOM con fuego y **menú New Game / Load
+  Game / Save Game / Join Game sobre gameplay con HUD** (AMMO
+  50, HEALTH 100 %, ARMOR 0 %). **No se declara jugable**: el
+  menú queda congelado desde ahí en todas las rutas dirigidas
+  probadas (también en el discriminante aislado): el master
+  espera que el slave limpie un comando de sonido posterior y
+  ese segundo bloqueo aún no tiene causa probada. Queda
+  declarado, sin parche a ciegas.
+
+### 32X: SCI cruzado — X-Men despierta al slave y cae en debug
+
+- **Causa probada**: en 32X los SCI de master y slave están
+  conectados entre sí. X-Men (proto) configura el master para
+  transmitir y el slave para recibir con IRQ nivel 5; nuestro
+  núcleo leía el SCI como 0 e ignoraba escrituras, el slave
+  dormía para siempre, la cola de tareas nunca se consumía y
+  el contador del master acababa en trap tras Start.
+- **Semántica general integrada**: registros SMR/BRR/SCR/TDR/
+  SSR/RDR/SCMR por CPU, SSR con TDRE+TEND al reset y flags de
+  escritura-0-limpia; limpiar TDRE con TE=1 transmite TDR al
+  peer, que recibe en RDR con RDRF (+ORER si no había leído) e
+  IRQ de recepción si RIE=1, nivel de IPRB y vector de VCRA
+  como programa el juego. Tiempo de transmisión escalado por
+  BRR y divisor SMR (32 ciclos en el ajuste más rápido; no es
+  el divisor exacto de reloj del SH7604). TXI/TEI/ERI y DMA por
+  RXI/TXI no están modelados. El estado SCI viaja en los save
+  states (los estados 32X de ≤1.68 se rechazan, ver Estados).
+- Resultado honesto: el slave **despierta y consume la cola**
+  como en hardware, pero el proto salta después por
+  `TRAPA #65` al vector 97, que está vacío en su tabla, y cae
+  en su pantalla de debug (SLAVE: GENERAL ILLEGAL INSTRUCTION,
+  PC=0). No hay semántica SH-2 que justifique redirigir ese
+  trap: solo un quirk explícito por ROM lo desbloquearía, y
+  **no se ha integrado sin la aprobación de Efren**. X-Men
+  sigue sin gameplay en esta versión.
+
+### Cierres sin parche y lo que sigue atascado
+
+- **Soulstar X (proto) cerrado como racy/roto en hardware** en
+  ese punto, sin integrar warmup de firmware: el CCR de
+  arranque real es 0x01 como ya se asumía, y la línea de tabla
+  que el dispatch necesita tras un clear cache-through es
+  expulsada ya al tercer fill del streaming del comando
+  anterior, con caché vacía, con residuo de firmware o con
+  cualquier LRU inicial probado. Sin parche por juego.
+- **ISS Deluxe**: los paneles del título son un bitmap foto con
+  dither fuerte tal como se descomprime (mismo camino de datos
+  que escenas foto limpias, paleta de foto, sin revuelto de
+  tiles); no hay corrupción del núcleo probada ni parche. El
+  no-avance título→menú es igual con y sin Team Player: no es
+  el multitap. No se declara ISS jugable.
+- **After Burner** blanco y **FIFA 96** menú corrupto siguen
+  sin causa probada y sin parche (en FIFA la capa corrupta es
+  el framebuffer 32X, no Mega Drive; falta discriminar la causa
+  del texto). Ninguno se declara desbloqueado.
+
+### Verificado (regresiones de la 1.69)
+
+- 32X nueve de Efren a 1800 fotogramas: hash idéntico a la
+  1.68 en 8/9 (Star Wars, Pitfall, T-MEK, Shadow Squadron,
+  Kolibri, Chaotix, Virtua Racing Deluxe, Virtua Fighter);
+  Primal Rage difiere solo en fase de escena (gameplay limpio
+  inspeccionado en dirigido) y el RMS varía en décimas por fase
+  de audio en varios. Controles Chaotix/Doom/Kolibri con input
+  a 600 fotogramas: hash idéntico a la 1.68. Muestra extra
+  (Space Harrier, Mortal Kombat II, NBA Jam T.E.) hash idéntico;
+  Tempo y WWF WrestleMania progresan más en su intro que en la
+  1.68 en la misma ruta. Spider-Man dirigido a menú
+  START/OPTIONS y gameplay. Estado Chaotix ida y vuelta
+  idéntico tras cargar; estado 1.68 rechazado con mensaje claro.
+- Dirigidos: Motocross título/menú/carrera inspeccionados con
+  diferencial de aceleración; Doom Resurrection título/menú
+  inspeccionados y menú congelado declarado; X-Men debug tras
+  Start declarado. Tiempos orientativos en máquina compartida
+  contendida: Motocross ~20,4, Chaotix ~20,0 y Doom ~14,2
+  ms/fotograma (no es el equipo de Efren).
+- Mega Drive 9/9 con nonblack exactos de la 1.68 y muestra
+  representativa (Gauntlet, RBI 94, ISS, Micro Machines 2,
+  Cannon Fodder, BTTF3, SSF2, Virtua Racing SVP, Sonic &
+  Knuckles, Skidmarks) OK. SMS/Game Gear: muestra idéntica a la
+  1.68 (hash/RMS) y Sports Pad/3D/link con los mismos valores
+  que en la 1.67.
+- Mega-CD: batería completa 28/28 con exit 0 y, frente a la
+  1.68, **410/410 PNG y 28/28 WAV idénticos** (incluidos los
+  combinados Mega-CD 32X; el retardo de firmware no se aplica
+  al arranque `_CD_`).
+- Autoprueba con caché fresca OK (1.69), GUI Tk real en Xvfb
+  con launcher retro intacto y Chaotix, y web en Chromium móvil
+  390×844 (Zaxxon anaglifo, multitouch, sin errores).
+
+### Pendiente y límites de esta fase
+
+- El veredicto de Efren en su Windows: fps 32X con la caché
+  real de la 1.68 (sigue pendiente) y con estos cambios, y si
+  Motocross/Doom Resurrection se comportan igual en su equipo.
+- Decisión de Efren: quirk explícito TRAPA #65→vector 65 solo
+  para el proto de X-Men (desbloquearía su gameplay en harness,
+  pero es una muleta por ROM, no semántica), o dejarlo en debug
+  como en hardware.
+- Doom Resurrection: segundo bloqueo en el menú (comando de
+  sonido sin limpiar) por discriminar. After Burner y FIFA 96
+  sin causa. ISS menú/partido sin ruta. Soulstar X cerrado
+  racy. No se promete el 100 % de 32X ni de ningún sistema.
+
+## Novedades de la 1.68
+
+Dos cambios integrados, solo los de causa probada: la **caché
+SH-2 real** en 32X/Mega-CD 32X y el **arranque del paquete
+Team Player** que desbloquea el Start de ISS Deluxe con
+multitap. Diseño retro intacto, sin menús nuevos. Render ≠
+jugable en todo lo que sigue y no se promete el 100 % de
+ningún sistema.
+
+![ISS Deluxe con Team Player: título tras aceptar Start](md2win_1.68_iss_titulo_tp.png)
+![Spider-Man 32X: escena 3D de ciudad con Start tardío](md2win_1.68_spiderman_ciudad.png)
+![Spider-Man 32X: menú START/OPTIONS](md2win_1.68_spiderman_menu.png)
+![Spider-Man 32X: gameplay de lucha con HUD](md2win_1.68_spiderman_gameplay.png)
+![Knuckles' Chaotix con caché SH-2 real](md2win_1.68_chaotix_cache.png)
+![Doom 32X con caché SH-2 real](md2win_1.68_doom_cache.png)
+
+### 32X: caché SH-2 real (siempre activa, sin interruptores)
+
+- Hasta la 1.67 la caché era simplificada: sin líneas, todo al
+  respaldo. Ahora es la del SH7604: **4 KB, 4 vías × 64
+  entradas × 16 B, write-through sin write-allocate**,
+  tag/entrada por bits de dirección, CCR con CE/ID/OD/TW/CP/
+  WAY (en TW las vías 0/1 son la RAM privada de 2 KB y solo
+  reemplazan las 2/3), purga asociativa, array de direcciones
+  legible/escribible y el array de datos como almacenamiento
+  de las líneas. El firmware HLE deja CE=1 al arrancar como el
+  real; la caché se **limpia en arranque y reset** (sin líneas
+  del juego anterior) y su estado completo **viaja en los
+  save states** (ida y vuelta probada con caché caliente; los
+  estados 32X/Mega-CD 32X de ≤1.67 se rechazan por tamaño con
+  mensaje claro, ver Estados).
+- Probada antes de integrar en batería aislada: los nueve
+  juegos de regresión en ruta con input y control sin input,
+  **18/18 pares idénticos** (hash/nb/RMS) contra la 1.67. Al
+  integrar se repitió la batería completa (ver Verificado).
+  Soulstar X ejecuta desde caché pero **sigue sin
+  desbloquear**: con LRU exacto y timing documentado muere en
+  el dispatch porque el streaming de un comando expulsa la
+  línea de tabla; puede ser racy en hardware o depender de
+  estado de firmware no modelado. No se integraron el LRU
+  exacto, el arbitraje de bus ni el prefetch: sin batería
+  completa y sin desbloqueo no entran.
+- **Rendimiento provisional**: en la máquina compartida la
+  caché costó del orden de +5…11 % de CPU por fotograma en la
+  mayoría de la batería (Kolibri ~−19 %) en una repetición,
+  sin reps completas por contención. No es una promesa de fps:
+  falta el veredicto de Efren en su Windows, que es donde el
+  32X iba justo.
+
+### Mega Drive: Team Player, el Start de ISS Deluxe
+
+- **Causa probada**: el lector de ISS descarta 2 nibbles de
+  cabecera y lee tipos y datos; nuestro Team Player no
+  construía el paquete al caer TH con TR=0 y lo construía al
+  subir TR presentando $F, así que el juego descartaba F,F y
+  todo quedaba desplazado 2 nibbles: el Start del jugador 1
+  caía fuera de su slot y los botones fantasma saltaban la
+  intro. Arreglo general, no por juego: **habilitar TR de
+  salida con TH=0 y TR=0 también arranca el paquete**
+  presentando ya el primer nibble; cada conmutación de TR
+  avanza uno. Gauntlet (habilita TR con TR=1, paquete en
+  curso) y RBI 94 quedan con menú **idéntico** a la 1.67.
+- Resultado: con Team Player en puerto 1 ISS ya hace la intro
+  completa como sin multitap y **Start en el título es
+  aceptado**, con estado final idéntico al de sin multitap en
+  la misma ruta (captura inspeccionada: título sin PRESS
+  START). **No se declara ISS jugable con Team Player**: la
+  ruta de menú posterior no avanzó en harness y las banderas
+  inferiores siguen sin causa probada (sin referencia de
+  hardware no se parchean).
+
+### Spider-Man 32X: no estaba atascado
+
+- Era artefacto de ruta: con Start solo al principio se
+  quedaba en logo/copyright. Con **pulsos de Start tardíos**
+  progresa a escena 3D de ciudad, menú START/OPTIONS limpio,
+  periódico y **gameplay de lucha con HUD** (capturas
+  inspeccionadas, input dirigido). Sale de la lista de
+  atascados en logo sin gameplay; no se afirma partida
+  completa ni se tocó código por él.
+
+### Lo que sigue atascado (sin parche a ciegas)
+
+- **Doom Resurrection** negro: deadlock COMM0 en su ruta
+  SRAM/SSF y negro también sin ella. **After Burner** blanco:
+  bits altos de la máscara de paleta bloquean (probado
+  enmascarando a mano sale título corrupto, no es arreglo).
+  **Motocross** logo SEGA estático con música: FM=0 sin
+  escrituras al framebuffer, el heap no es el único
+  bloqueante. **X-Men proto** excepción SH-2 tras Start (FEN
+  descartado). **FIFA 96** menú corrupto con swap correcto.
+  **Soulstar X** starfield sin progresión (ver caché). Ninguno
+  se declara desbloqueado y ninguno lleva parche por juego.
+
+### Verificado (regresiones de la 1.68)
+
+- Sintético de caché sin ROM comercial (19 comprobaciones):
+  CE=1 al arrancar, miss rellena, hit sirve línea obsoleta sin
+  purga como hardware, cache-through ve el respaldo, purga
+  asociativa, write-through con hit y sin write-allocate, CP
+  purga y se autoclear, OD no rellena datos pero el fetch sí
+  con ID=0, array de direcciones tag+valid, TW sin líneas en
+  vías 0/1 y reset sin líneas stale. Todo OK.
+- 32X: los nueve de Efren (Star Wars, Pitfall, T-MEK, Shadow
+  Squadron, Primal Rage, Kolibri, Chaotix, Virtua Racing
+  Deluxe, Virtua Fighter) a 1800 fotogramas con hash/nb/RMS
+  **idénticos a la 1.67**, más la batería aislada previa
+  18/18 pares idénticos con input y control sin input.
+  Capturas inspeccionadas de Chaotix en gameplay y Doom en
+  selección de dificultad con la caché activa. Spider-Man
+  dirigido a ciudad/menú/gameplay (ver arriba). Estado
+  Chaotix ida y vuelta con caché caliente idéntico tras
+  cargar y estado 1.67 rechazado con mensaje claro.
+- Mega Drive 9/9 con nonblack exactos de la 1.67 y muestra
+  representativa (Gauntlet, RBI 94, ISS, Micro Machines 2
+  J-Cart, Cannon Fodder ratón, BTTF3, SSF2, Virtua Racing
+  SVP, Sonic & Knuckles y Skidmarks) OK; solo ISS cambia
+  (nb/RMS) por el arreglo Team Player, y Gauntlet/RBI con
+  Team Player quedan idénticos a la 1.67 en menú dirigido.
+- SMS/Game Gear: muestra (Alex Kidd, Space Harrier 3-D, Sonic
+  SMS, Sonic GG, Columns GG, Faceball, Castle of Illusion
+  modo SMS) con hash/RMS idénticos entre núcleo 1.67 y 1.68.
+- Mega-CD: batería completa **28/28 exit 0** con el núcleo
+  final, comparada con la 1.67: **410/410 PNG y 28/28 WAV
+  idénticos**, incluidos los combinados Mega-CD 32X (Supreme
+  Warrior con cambio de disco, Surgical Strike y Night Trap).
+- Autoprueba con caché fresca OK (compila el núcleo 1.68 y
+  pinta el azul esperado), GUI Tk real en Xvfb con el diseño
+  retro intacto (biblioteca, menús, Chaotix abriendo y
+  avanzando fotogramas) y web en Chromium móvil 390×844 con
+  Zaxxon 3-D en anaglifo, multitouch y sin errores de
+  consola. Chromium emulado, no iPhone/Safari.
+
+### Pendiente y límites de esta fase
+
+- Veredicto de Efren: **fps 32X en su Windows con la caché
+  real** (es el riesgo de esta versión), un `.7z` real creado
+  por él, audio NTSC de Virtua Racing, calibrar el Sports Pad
+  con ratón real, gafas 3D en su pantalla y web en su iPhone
+  (multitouch, fullscreen, rotación, audio Safari).
+- ISS Deluxe: Start con Team Player aceptado, menú/partido
+  con TP y banderas sin cerrar. Desbloqueo 32X en curso con
+  seis títulos (Doom Resurrection, After Burner, Motocross,
+  X-Men, FIFA 96, Soulstar X), no cerrado.
+- Caché sin coste de miss ni LRU exacto; timing 32X sigue
+  aproximado. Link GG real entre dos consolas sin modelar
+  (solo loopback etiquetado).
+- Todo lo demás de Límites honestos sigue vigente: ok-render
+  no es jugable y Mega-CD HLE es parcial.
+
+## Novedades de la 1.67
+
+Frente de residuales tras los barridos: Mega Drive (Skidmarks,
+Gauntlet, Winter Challenge, ISS), Master System/Game Gear
+(Sports Pad, gafas 3D, cable link, EEPROM/Nomo, estáticos,
+homebrew) y diagnóstico 32X sin integrar toggles sin probar.
+Diseño retro intacto; solo entradas nuevas en los menús de
+siempre. Render ≠ jugable en todo lo que sigue y no se promete
+el 100 % de ningún sistema.
+
+![Super Skidmarks: registro limpio sobre el paisaje](md2win_1.67_skidmarks_registro.png)
+![Great Ice Hockey con Sports Pad: selección de periodo](md2win_1.67_hockey_sportspad.png)
+![Sports Pad Football: selección de equipo CPU](md2win_1.67_football_sportspad.png)
+![World Soccer con Sports Pad: selección de equipo](md2win_1.67_worldsoccer_sportspad.png)
+![Zaxxon 3-D: anaglifo rojo/cian de los dos ojos retenidos](md2win_1.67_zaxxon_anaglifo.png)
+![Zaxxon 3-D: lado a lado (izquierdo | derecho)](md2win_1.67_zaxxon_sbs.png)
+
+### Mega Drive: Skidmarks y tres cierres sin parche
+
+- **Super Skidmarks, causa probada y parche general**: el fondo
+  del registro salía con fragmentos de tiles porque el juego
+  deja un tamaño de plano inválido (64×128 = 8192 celdas, más
+  de las 4096 de la name table) con scroll vertical apuntando a
+  filas que son datos de tiles. El VDP ahora envuelve la altura
+  a `4096/ancho` cuando el plano supera 4096 celdas: registro
+  limpio (REGISTRATION/PRESS START sobre el paisaje) y attract
+  idéntico. Sintético sin ROM comercial: los tres tamaños
+  inválidos (64×128, 128×64, 128×128) pasan y los válidos
+  quedan intactos; controles reales base vs parche idénticos.
+  No es un parche por juego: cualquier título con tamaño
+  inválido cambia de render, que es la semántica buscada.
+- **Gauntlet 4, cerrado sin parche**: el negro del input
+  genérico tras las tablas es la transición del ciclo attract
+  (~480 fotogramas: tablas → LEGEND → negro → tablas), no un
+  atasco. Menú = select player/name entry, Start = LEVEL 1,
+  Team Player entra. No se afirma gameplay completo.
+- **Winter Challenge, cerrado sin parche** (era Winter
+  Challenge, no Olympic Winter Games): el RMS de audio «a la
+  mitad» comparaba escenas distintas (GIANT SLALOM gameplay
+  con la fase HINT antigua frente a SELECT TRAINING EVENT con
+  la actual); en la misma escena el RMS es el mismo y la fase
+  antigua deja Lemmings 2 en negro, así que se mantiene
+  HINT+1. La escucha real sigue siendo veredicto de Efren.
+- **ISS Deluxe, límite honesto**: las banderas inferiores se
+  ven con textura de ruido, pero el descompresor del juego
+  reimplementado produce byte a byte lo que hay en VRAM y la
+  paleta coincide con su buffer: no hay evidencia de
+  corrupción del núcleo y no se parchea a ciegas. Si Efren
+  aporta una referencia de hardware de cómo deben verse, se
+  reabre. Hallazgo aparte sin resolver: con Team Player en el
+  puerto 1 el juego salta la intro y Start no entra en el
+  título, así que **no se afirma ISS jugable con Team Player**.
+
+### Master System: Sports Pad y gafas 3D
+
+- **Sports Pad** (periférico 6 en Controles > Puerto 1/2,
+  escritorio y web): protocolo probado por la rutina idéntica
+  en los 3 juegos oficiales (Great Ice Hockey, Sports Pad
+  Football, World Soccer; Great Soccer discriminado: no lo
+  usa). TH conmuta los nibbles X/Y con signo NEG, TL/TR son
+  los botones. En escritorio se mueve con el ratón sobre la
+  imagen (clic = botón 1) y la cruceta también empuja; en web
+  arrastrando el toque sobre la pantalla. Probado en harness:
+  Hockey mueve el cursor de banderas y llega a partido en
+  pista, Football hace scroll de equipos y el campo difiere
+  derecha/izquierda/quieto, World Soccer detecta el pad al
+  arrancar y entra en modo sports. **Signo y sensibilidad sin
+  calibrar contra hardware**: 1 píxel de framebuffer = 1
+  cuenta y la cruceta empuja a velocidad fija; falta que
+  Efren lo calibre con su ratón real. Dos Sports Pads a la
+  vez en partido 2P no están probados.
+- **Gafas 3D** (Vídeo > Gafas 3D SMS en escritorio, selector
+  en Ajustes en web): el núcleo latchea el ojo de la escritura
+  `$FFF8-$FFFB` bit0 (1 = izquierdo abierto, 0 = derecho) y
+  el frontend retiene el fotograma de cada ojo tal como lo
+  marca el juego, componiendo **anaglifo rojo/cian** o **lado
+  a lado (SBS)**. Los 8 títulos (Blade Eagle, Line of Fire,
+  Maze Hunter, Missile Defense, Out Run 3-D, Poseidon Wars,
+  Space Harrier 3-D, Zaxxon 3-D) escriben ~1 vez por
+  fotograma alternando; Line of Fire no activa el modo 3D por
+  defecto (160 escrituras). Captura de Zaxxon 3-D en gameplay
+  con la nave desdoblada rojo/cian y en SBS. La captura de
+  pantalla (F12) guarda la composición si el modo está activo.
+
+### Game Gear: cable link en loopback honesto
+
+- Selector **Cable link GG** (Controles en escritorio, Ajustes
+  en web), **apagado por defecto**: sin cable, el estado serie
+  pone el bit2 de error al habilitar TON/RON (documentado) sin
+  regresión en la muestra. En **loopback local** la consola se
+  escucha a sí misma (serie UART con baud 4800-300, estado,
+  NMI al recibir y paralelo cruzado 0↔2, 1↔3, 4↔5, 6↔6): los
+  juegos reaccionan (Faceball hace handshake consigo y espera,
+  Baku Baku muestra CHECK CARTRIDGE, Squinky Tennis sigue
+  esperando al compañero) pero **no es 2 jugadores ni un cable
+  real**. El diseño para 2P real sería dos instancias
+  puenteadas por el frontend (2 procesos en escritorio, 2
+  módulos WASM en web), que el núcleo singleton actual no
+  puede alojar; queda documentado, no vendido como hecho.
+
+### EEPROM/Nomo, estáticos y homebrew: documentado
+
+- **Guardar real y continuar probados** en los 4 (Majors Pro
+  Baseball, World Series Baseball V1.1 y '95 con EEPROM 93C46
+  y Nomo con SRAM): crear el pennant deja un backup de 48
+  bytes no-$FF y, recargando en proceso nuevo, PENNANT
+  CONTINUE llega a standings y selección batter/pitcher; sin
+  backup, CONTINUE no hace nada en los 4 (control). No
+  ejercitado: guardar tras jugar un partido ni el EDIT
+  completo.
+- **16 estáticos tardíos SMS sin patrón de núcleo**: dirigidos
+  3600 fotogramas, 8 progresan (ALF, Basket Ball Nightmare,
+  California Games II, GP Rider, Great Baseball, Pro Yakyuu,
+  Rampart, Monopoly) y 8 quedan en menú/nombre/selección con
+  ese guión (American Baseball/Reggie Jackson, Micro Machines,
+  Parlour Games, Populous, R.C. Grand Prix, Trivial Pursuit,
+  WWF). Ninguno negro, corrupto ni colgado; sigue sin ser
+  prueba de jugabilidad completa de cada título.
+- **Homebrew silenciosos que no deben sonar**: Digger Chan y
+  Pong Master 4k hacen 0 escrituras PSG en NTSC y PAL y su ROM
+  no contiene OUT a PSG. El silencio es del homebrew.
+
+### 32X: diagnóstico sin integrar, desbloqueo en curso
+
+- El diagnóstico aislado de los restantes **no encontró causa
+  probada integrable** y en la 1.67 **no se integró ningún
+  toggle 32X sin probar** (pri13, fen, rv, caché real y
+  ssf32x quedan hipótesis; aplicarlos a ciegas sería lo
+  contrario de la metodología). Patrones por título, como
+  diagnóstico y no como arreglo: Doom Resurrection, FIFA
+  Soccer 96 y Spider-Man tienen imagen en el framebuffer que
+  no se muestra o se muestra corrupta; Soulstar X apunta a la
+  caché SH-2 real (un clear cache-through sobrescribe código
+  que en hardware seguiría en caché); Motocross a un
+  off-by-one de heap que pone a cero el byte alto de un
+  puntero; After Burner a una máscara de segmentos de paleta
+  corrupta que copia más allá de la tabla; X-Men proto a un
+  trap deliberado cuando un contador llega a 127 sin que el
+  main lo limpie. **El desbloqueo 32X (y el Start de ISS con
+  Team Player) sigue en curso en un frente paralelo, no
+  cerrado**; esta versión no lo espera ni lo promete.
+
+### Verificado (regresiones de la 1.67)
+
+- Sintéticos sin ROM comercial: plano inválido (3 inválidos
+  envuelven, 3 válidos intactos) y Sports Pad/gafas/link
+  (nibbles puerto A/B con signo, ojo 3D con copia en RAM
+  intacta, TX con baud/estado/RX, paralelo cruzado, bit2 sin
+  cable), todo OK.
+- Mega Drive 9/9 con nonblack exactos de la 1.66 y muestra
+  representativa (Gauntlet, RBI 94, ISS, Micro Machines 2
+  J-Cart, Cannon Fodder ratón, BTTF3, SSF2, Virtua Racing
+  SVP, Sonic & Knuckles y Skidmarks) con nb/RMS idénticos a
+  la 1.66 salvo el registro de Skidmarks, que es el arreglo.
+- SMS/Game Gear: muestra (Alex Kidd, Space Harrier 3-D, Sonic
+  SMS, Sonic GG, Columns GG, Faceball, Castle of Illusion
+  modo SMS) con hash/RMS idénticos a la 1.66 sin cable ni
+  periférico nuevo; Sports Pad dirigido difiere del control
+  quieto en los 3 juegos y Zaxxon 3-D retiene ambos ojos
+  (1802 escrituras de ojo en 1800 fotogramas).
+- 32X: los nueve de Efren con hash/RMS idénticos a la 1.66
+  (sin cambios de núcleo 32X en esta versión) y muestra
+  Chaotix/WWF Raw idéntica.
+- Mega-CD: batería completa 28/28 con el núcleo final,
+  comparada con la 1.66.
+- GUI Tk real en Xvfb con el diseño retro intacto (biblioteca,
+  menús nuevos Sports Pad/3D/link) y web en Chromium móvil
+  390×844 con multitouch, selector Sports Pad/3D/link y sin
+  errores de consola. Chromium emulado, no iPhone/Safari.
+- Estados SMS/GG v6 (acepta v5 como prefijo validando
+  sistema/región/mapper/special/modo SMS).
+
+### Pendiente y límites de esta fase
+
+- Veredicto de Efren: fps 32X en su Windows, un `.7z` real
+  creado por él, audio NTSC de Virtua Racing, calibrar el
+  Sports Pad con ratón real (signo/sensibilidad), gafas 3D en
+  su pantalla y web en su iPhone (multitouch, fullscreen,
+  rotación, audio Safari).
+- ISS Deluxe: banderas sin causa probada (falta referencia de
+  hardware) y Start muerto con Team Player; no se afirma
+  jugable con TP. Desbloqueo 32X en curso, no cerrado.
+- Link GG real entre dos consolas sin modelar (solo loopback
+  etiquetado); dos Sports Pads en 2P sin probar; guardar tras
+  partido y EDIT completo de EEPROM/Nomo sin ejercitar.
+- Todo lo demás de Límites honestos sigue vigente: ok-render
+  no es jugable, Mega-CD HLE parcial, caché/timing SH-2
+  aproximados y rendimiento medido solo en máquina compartida.
+
+## Novedades de la 1.66
+
+Fase 32X fullset con la misma metodología que Mega-CD, Master System,
+Game Gear y Mega Drive: barrido completo de los 38 cartuchos 32X
+locales, corrección por patrones de semántica general (sin parches
+por juego), regresiones amplias y una regresión propia que la propia
+batería destapó, corregida y re-probada antes de empaquetar. Diseño
+retro intacto.
+
+![WWF Raw: menú de modos ONE-ON-ONE / TAG TEAM / BEDLAM](md2win_1.66_wwfraw_menu.png)
+![Sangokushi IV: intro japonesa sobre el río](md2win_1.66_sangokushi_intro.png)
+![World Series Baseball: pantalla DRAFT con roster](md2win_1.66_wsbaseball_draft.png)
+![WWF WrestleMania: combate Doink contra Bret Hart](md2win_1.66_wrestlemania_combate.png)
+![FIFA Soccer 96: título](md2win_1.66_fifa96_titulo.png)
+![Tempo retail: gameplay](md2win_1.66_tempo_gameplay.png)
+![Darxide: cabina en gameplay PAL](md2win_1.66_darxide_cockpit.png)
+![Spider-Man: logo Marvel Comics](md2win_1.66_spiderman_logo.png)
+
+### El barrido 32X, antes y después
+
+Método idéntico al de la 1.65: 38 ROMs en memoria, cada título sin
+input y con input genérico (Start y ciclo de botones en el mando 1)
+× 1800 fotogramas, región automática, checkpoints a 300/900/1800,
+capturas inspeccionadas y 74 trabajos dirigidos (menú/pulso/largo
+3600/región opuesta, pad de 3 botones, multitap, ciclo de backup
+guardar→recargar). **ok-render ≠ jugable**: no se prueba progresión
+completa ni guardado real de cada título.
+
+| Categoría | 1.65 | 1.66 |
+|---|---|---|
+| ok-render | 28 | **33** |
+| negro | 8 | **1** |
+| corrupto probable | 1 | 1 |
+| estático sin respuesta al input | 1 | 2 |
+| estático tardío | 0 | 1 |
+
+Sin crashes, timeouts ni fallos de carga en ninguno. Región
+automática: PAL 4 → **2** (Darxide y Shadow Squadron, 240 líneas) y
+NTSC 34 → 36. Adaptador 32X encendido: 35/38 → **38/38**. Hash de
+imagen y RMS de audio idénticos a la 1.65 en 28/38 títulos: sin
+regresión en la corrida base de esos 28; difieren solo los diez que
+cambian de estado (Spider-Man, Doom Resurrection, FIFA, Motocross,
+Sangokushi IV, Soulstar X, World Series Baseball, WWF Raw,
+WrestleMania y X-Men). El «corrupto» es After Burner en blanco plano
+y los estáticos son Motocross (logo SEGA con música), Soulstar X
+(starfield NTSC) y WWF Raw (menú limpio esperando, navegable en el
+dirigido de menú: es la métrica, no un cuelgue).
+
+### Patrones corregidos
+
+- **Detección 32X**: además de «SEGA 32X» en `$100`, se acepta la
+  cabecera SH-2 en `$3C0` saneada (nombre ASCII de 16 bytes, ceros y
+  src/dst/tamaño/PC/VBR en rango), en núcleo, frontend de escritorio
+  y web, también por el nombre interno dentro de `.zip`/`.7z`.
+  Encender el sistema 32X explícito enciende el adaptador aunque no
+  detecte, pero es la detección real (`mars_det`) la que decide la
+  región por serial `-50` y los chips SSF/SVP: una Mega Drive plana
+  renombrada `.32x` sigue siendo Mega Drive exacta, con su PAL, su
+  SSF y su SVP intactos (probado con Back to the Future III,
+  Super Street Fighter II y Virtua Racing forzados a sistema 32X:
+  mismo hash que como Mega Drive). Salen del negro por detección
+  FIFA Soccer 96 (título), X-Men y Doom Resurrection (adaptador
+  encendido, ver restantes).
+- **Región**: el serial `-50` solo fuerza PAL si no es un 32X
+  detectado. Mortal Kombat II y Soulstar X dejan de arrancar PAL en
+  automático y arrancan NTSC como en hardware (MKII con intro limpia
+  y el mismo hash que en PAL); Darxide y Shadow Squadron siguen PAL
+  en automático, y en NTSC Darxide muestra su mensaje PAL/SECAM,
+  correcto.
+- **Puertos de mando (IO TH)**: con TH en entrada el pin lee 1 por
+  pull-up, el contador del mando de 6 botones no avanza con TH en
+  entrada y las aristas se generan también al cambiar la dirección
+  en el registro de control; TR/TL no llevan pull-up (rompía RBI
+  Baseball 94 e ISS Deluxe, probado). Esto saca del negro a WWF Raw
+  (menús de 1–4 jugadores y modos limpios) y contribuye al grupo
+  siguiente. La batería Mega-CD destapó la otra mitad del patrón:
+  Silpheed, Popful Mail y Road Avenger nunca escriben el registro de
+  control y dependen del estado que deja el BIOS de Mega-CD al
+  entregar el control; como nuestro arranque es HLE y no corre el
+  BIOS real, ahora se aplica ese estado (`ctrl=$40`, TH salida, en
+  ambos puertos) al cargar un disco y al reiniciar un disco. Quien
+  escribe el control con TH en entrada sigue viendo el pull-up, y
+  en cartucho el arranque sigue como antes. Los tres juegos vuelven
+  idénticos a la 1.65 (ver Verificado).
+- **SH-2 `pend_ret`**: PR solo se restaura si el delay slot de
+  `rts`/`rte` es `bsr`/`jsr`/`bsrf`; si es el pop de PR manda el pop.
+  Es la corrección que destapa World Series Baseball (draft/roster
+  limpio navegando).
+- **DMAC**: CHCR con TS en bits 11-10 (TS3 = bloque de 16 bytes de
+  verdad, TCR cuenta longwords), AR en bit 9 (1 auto, 0 por DREQ),
+  DREQ por canal (canal 0 = FIFO del 68K, canal 1 = PWM) y DRCR0/1
+  distinto de 0 como petición SCI, que nunca pide en 32X. Grupo que
+  destapa Sangokushi IV (intro y menú japoneses limpios) y deja
+  WrestleMania con combate limpio Doink/Bret Hart y más colores que
+  en la 1.65.
+- **Registros VDP 32X gateados por FM**: escribirlos exige el lado
+  con acceso según FM, igual que ya se gateaban framebuffer y
+  paleta; es lo que dice el manual y no cambia el hash de controles
+  ni de fallidos. El resto de toggles probados (PRI, REN, IRQ latch,
+  FEN manual, PWM exacto…) se rechazó con evidencia: ninguno
+  arreglaba ningún fallido y varios rompían controles.
+- **Sintéticos propios**: 11/11 en C (retorno PR, DMAC TS3/AR/DREQ/
+  DRCR), 38/38 en Python (detección, región, SSF/SVP, pull-up TH,
+  estado IO del BIOS Mega-CD) y 12/12 de etiquetas frontend/web.
+
+Tempo retail y Darxide ya se demostraron jugables en la muestra de
+la 1.65; en la 1.66 su hash es idéntico al de esa muestra. Su CPU
+orientativa en máquina compartida contendida fue ~10,8 y ~17,2
+ms/fotograma: no es una medida del Windows ni del iPhone de Efren y
+no se afirman 60/50 fps en su equipo.
+
+El ciclo de backup guardar→recargar en proceso nuevo es idéntico en
+los 7 títulos con backup (Chaotix, Doom Resurrection, Golf,
+Sangokushi IV, World Series Baseball, NBA Jam y NFL Quarterback
+Club). Escriben NBA Jam (48 bytes) y ahora también Sangokushi IV
+(4859 bytes): eso no prueba que el guardado del juego persista datos
+útiles.
+
+### Restantes por título
+
+- **Doom Resurrection**: negro persistente en todo dirigido, ya con
+  el adaptador encendido y algo de audio al inicio. Sin causa probada.
+- **After Burner**: blanco plano de un color, hash idéntico a la
+  1.65 en todo dirigido NTSC (en PAL, mensaje NTSC-only correcto).
+  Sin causa probada.
+- **FIFA Soccer 96**: título limpio, pero el menú con input genérico
+  sale corrupto (marrón/verde) y en dirigido largo negro; los
+  dirigidos de selección de mando/modo casi limpios no demuestran
+  gameplay. En automático sigue NTSC pese a ser Europe.
+- **Motocross**: ya no negro — logo SEGA estático con música en todo
+  dirigido NTSC, sin progresar. Sin causa probada.
+- **Soulstar X** (proto de más de 4 MB, fuera de especificación):
+  starfield NTSC con audio tras dejar el bloqueo de región, sin
+  progresión en ningún dirigido.
+- **X-Men** (proto): pantalla de excepción SH-2 (volcado de
+  instrucción ilegal) en todo dirigido NTSC; en PAL, mensaje de
+  región correcto. Sin causa probada.
+- **Spider-Man**: logo Marvel y copyright limpios, título y escena
+  en dirigidos, sin gameplay controlable demostrado.
+- **NBA Jam Tournament Edition**: título limpio y negro a 1800
+  fotogramas en el dirigido con input, igual que en la 1.65 (en la
+  ruta final el título a 1799 y el partido a 6599 salen limpios);
+  transición larga o cuelgue tras el título, no demostrado.
+- **World Series Baseball y Sangokushi IV**: limpios en dirigido
+  (draft/stats y menú japonés), pero con negro tardío en la ruta
+  genérica larga (WSB a 1800–3600, Sangokushi a 3600).
+
+### Verificado (regresiones finales)
+
+- AUTOPRUEBA OK; PAYLOAD de 25 claves idéntico a las fuentes del
+  núcleo. Sintéticos 11/11 + 38/38 + 12/12 (arriba).
+- Mega Drive 9/9 exactas (nonblack 71680/26091/71680/38543/11024/
+  39546/57331/1102/59813) y muestra Mega Drive 9/9 (Gauntlet 4, RBI
+  94, ISS Deluxe, Micro Machines 2 J-Cart, Cannon Fodder con ratón,
+  Back to the Future III PAL, Super Street Fighter II, Virtua
+  Racing SVP y Sonic & Knuckles). Sonic SMS/GG y GG dirigido:
+  hashes y RMS idénticos a la 1.65.
+- 32X nueve originales: hash y RMS 9/9 idénticos a la 1.65. Doom,
+  Metal Head, Mortal Kombat II (PAL forzado idéntico; NTSC
+  automático con hash igual y captura de lucha limpia), NBA Jam y
+  Corpse Killer idénticos. Combinados Mega-CD 32X (Supreme Warrior,
+  Night Trap, Surgical Strike, Corpse Killer): hashes y RMS
+  idénticos. Controles de mando tras la corrección IO (WWF Raw,
+  Gauntlet 4, RBI 94, ISS Deluxe, Micro Machines 2, Back to the
+  Future III, Chaotix, Surgical Strike, Corpse Killer): hash y RMS
+  idénticos a la corrida previa a la corrección.
+- Mega-CD 28/28 exit 0 con el núcleo final, comparación PNG/WAV
+  frente a la 1.65: PNG 410/410 idénticos, WAV 28/28 idénticos y
+  registro de audio 27/27 igual. Silpheed, Popful Mail y Road
+  Avenger vuelven exactos a la 1.65 tras la corrección del estado
+  IO del BIOS, y también Earthworm Jim Special Edition: la leve
+  diferencia de fase de su WAV vista en la corrida previa a esa
+  corrección (RMS 1480,5 → 1480,1) no aparece con el núcleo final,
+  que lo reproduce byte a byte como la 1.65.
+- Estados 11/11: ida y vuelta Mega Drive y 32X (Chaotix), estado de
+  otra ROM y magic corrupto rechazados sin tocar la máquina, estado
+  antiguo rechazado, reset limpio y Game Gear. GUI Tk con biblioteca
+  retro intacta: Chaotix clasificado 32X, Sonic desde `.7z`, región
+  Japón y vuelta a automático. Web Chromium con el HTML final
+  1.66 a 390×844, sin errores de consola: Chaotix 32X con
+  multitouch START+derecha+B (soltar START no suelta el resto),
+  Sonic Mega Drive desde `.7z` con multitouch, error `.rar` claro
+  conservando el juego, Sonic CD desde CHD y Castle of Illusion
+  Game Gear en modo SMS con botón PAUSA. Chromium emulado no es
+  el iPhone: falta el veredicto de Efren.
+- ms/fotograma no afirmados: máquina compartida contendida.
+
+### Pendiente y límites de esta fase
+
+Los restantes por título de arriba; ok-render ≠ jugable y no es el
+100 %; caché SH-2 sin líneas reales y timing aproximado, FEN/WDT y
+firmware HLE como en Límites honestos; estados de Mega Drive plana
+cargada como `.32x` con payload Mars; Mega-CD HLE sigue parcial para
+juegos no probados. Falta el veredicto de Efren en su Windows e
+iPhone, incluido el rendimiento 32X en su equipo.
+
+## Novedades de la 1.65
+
+Fase Mega Drive fullset: barrido completo de 859 cartuchos, corrección
+por patrones (no parches por juego), regresiones que el propio barrido
+destapó corregidas después, Lock-On completo con parche del usuario y
+soporte `.7z` en escritorio y web. Diseño retro intacto.
+
+![Lemmings 2: menú MAP PLAY PRACTICE PASSWORD](md2win_1.65_lemmings2_menu.png)
+![Telebradesco: formulario](md2win_1.65_telebradesco.png)
+![Time Killers: título](md2win_1.65_timekillers.png)
+![Sonic and Knuckles solo: gameplay Mushroom Hill](md2win_1.65_sonic_knuckles_gameplay.png)
+![Get Blue Spheres: tablero](md2win_1.65_blue_sphere.png)
+![Micro Machines 96: menú 1 a 4 jugadores](md2win_1.65_micromachines96.png)
+![Gauntlet 4: selección de jugador](md2win_1.65_gauntlet4.png)
+![Sonic cargado desde un archivo 7z](md2win_1.65_sonic_7z.png)
+
+### El barrido Mega Drive, antes y después
+
+Método: 859 ROMs en memoria, cada título sin input y con input genérico
+(Start y ciclo de botones en el mando 1) × 1800 fotogramas, región
+automática, checkpoints a 300/900/1800 y capturas inspeccionadas, más
+570 trabajos dirigidos (menú/pulso/largo 3600/región opuesta, multitap,
+J-Cart, ciclo de backup guardar→recargar, compilaciones, ratón, pistolas).
+**ok-render ≠ jugable**: no se prueba progresión completa ni guardado
+salvo ese ciclo de backup.
+
+| Categoría | 1.64 | Resweep 1.65 |
+|---|---|---|
+| ok-render | 753 | **762** |
+| negro | 14 | **6** |
+| silencioso | 27 | 28 |
+| estático tardío | 36 | 35 |
+| estático sin respuesta al input | 27 | 26 |
+| corrupto probable | 2 | 2 |
+
+Sin crashes ni timeouts en ninguno. Región automática: PAL 203 / NTSC
+656 (antes 178/681; 25 títulos nuevos a PAL, ninguno al revés). Los 2
+«corruptos» son falsos positivos visuales conocidos (Aerobiz Supersonic
+de color plano y Sonic 2 REVSC02 en entrelazado 320×448).
+
+El resweep destapó **tres regresiones propias**, corregidas después con
+bisect por toggle (causa probada, no supuesta) y muestra de 49 títulos
+re-ejecutada: **ninguno peor** que en el resweep.
+
+- **Sonic & Knuckles solo** mostraba NO WAY: el espejo de ROM <4 MB le
+  hacía verse a sí mismo como cartucho superior en `$200100+`.
+  **Madden NFL 98** quedaba negro: sondea su save EA sin declarar en
+  `$200001+` y leía la ROM espejada como save. Corrección general: el
+  espejo del cartucho se aplica solo en la ventana baja
+  `$000000-$1FFFFF`; en `$200000-$3FFFFF` manda el dispositivo del
+  cartucho (SRAM/EEPROM/J-Cart/Lock-On) y más allá de la ROM se lee
+  `$FF`. Ambos vuelven **exactos a la 1.64** (S&K gameplay nb100
+  RMS819,8; Madden 98 SETUP nb93,57 RMS857,4).
+- **Golden 20-in-1** quedaba silencioso en la lista: su volcado truncado
+  cae en un inmediato a registro de direcciones, ilegal en el manual.
+  El grupo inmediato (ORI/ANDI/SUBI/ADDI/EORI/CMPI) con destino An se
+  ejecuta sobre An como en la 1.64, mismo precedente que ADDQ.B a An;
+  el resto de EA ilegales sigue saltando la excepción vector 4. Vuelve
+  exacto a la 1.64 (Tetris, RMS132,6). El mapper Golden `$89000` no se
+  implementa: sin el volcado completo no se puede verificar.
+
+### Patrones corregidos
+
+- **Open bus + BUSACK**: solo el bit 0 del byte par de `$A11100` es
+  BUSACK; el resto y las direcciones sin decodificar devuelven open bus
+  (palabra en PC, aproximación probada; no es prefetch real). Salen del
+  negro Telebradesco (formulario), Time Killers (título) y Turrican.
+  En Mega-CD/32X sin PC en ROM/RAM esas zonas leen `$FFFF` (antes 0):
+  vigilado en regresión, ver abajo.
+- **Team Player (TL latch)**: TL no es «0 en reposo» (eso rompía RBI
+  Baseball 94, probado por bisect): al caer TH toma TR, al subir TH tras
+  paquete queda 0 y sin paquete vuelve a 1. Gauntlet 4 muestra tablas
+  4P y select-player, ISS Deluxe título PAL, RBI 94 gameplay con Team
+  Player (antes se detectaba EA por error: corregido en la detección).
+  Los J-Cart quedan excluidos del multitap automático. Auditoría EA de
+  9 franquicias × EA/TP/ninguno: ningún título EA en negro con EA (no
+  es la lista completa de 29).
+- **Región**: `EUROPE` en la cabecera o serial terminado en `-50` ⇒ PAL
+  en automático (el override manda): Back to the Future III, Superman,
+  ISS y 25 títulos en total pasan a PAL, y Puggsy/Psycho Pinball salen
+  del negro. **Japón** como valor propio en núcleo, menú Región,
+  opciones por juego, CLI `--region jp` y selector web.
+- **HINT +1 línea** (decremento en líneas 1..activas+1): Lemmings 2
+  pasa de negro a menú completo MAP/PLAY/PRACTICE/PASSWORD en PAL,
+  también con ratón. Controles Combat Cars/Bubble and Squeak/Sonic
+  hash-idénticos. Coste declarado: Donald Duck cambia de fase de audio
+  (RMS baja y converge a 7200f, mismo hash) y **Winter Challenge queda
+  con RMS a la mitad de forma persistente** a 7200f: es el mismo cambio
+  que arregla Lemmings 2 y no se revierte sin evidencia; falta escucha
+  de Efren o análisis de su driver.
+- **EEPROM / J-Cart / SRAM**: NBA Jam 24C02 de 256 bytes, SegaNet 128,
+  Tecmo SRAM 8192, Brian Lara 1024, Micro Machines 96/Military/
+  Skidmarks J-Cart por checksum+tamaño (2048/1024/2048, menús 1–4
+  Player), Psy-O-Blade rechazado, tamaños >64K rechazados, I2C con SCL
+  primero y fuera el backup ciego por defecto. Ciclo guardar→recargar
+  en proceso nuevo renderiza en los 32 títulos probados; no prueba que
+  el guardado del juego persista datos útiles.
+- **Núcleo**: LCB, espejos VDP cada `$40`, espejo ROM solo en ventana
+  baja (arriba), copier en el núcleo, V30 NTSC→224, reset de máquina
+  con pulso RESET, **cabecera de estado con identidad** (ruptura
+  declarada: estados anteriores y de otra ROM se rechazan con `-2` y
+  mensaje claro, sin tocar la máquina), EA ilegales por categorías con
+  la excepción del inmediato a An, y limpieza de parches Game Genie al
+  cargar (con reaplicación tras cargar en escritorio, como ya hacía la
+  web). DMA fill no tocado. **Mode 4 diferido**, declarado.
+- **Lock-On**: escritorio empareja Sonic & Knuckles + cartucho superior
+  + **parche de 256 KB si el usuario lo aporta** (Juego > Lock-On:
+  parche…, config y CLI `--lockon-top/--lockon-patch`); con Sonic 2 sin
+  parche avisa y carga S&K solo en vez de negro. Web: selección múltiple
+  S&K + superior (+ parche sin cabecera SEGA). Probado: +Sonic 3
+  gameplay, +Sonic 1 NO WAY y con A+B+C **Get Blue Spheres** jugable,
+  incompatible NO WAY y también Blue Sphere, como en hardware. No se
+  inventa ninguna ROM ni parche.
+- **Backup por kind+tamaño**: si el `.sav` legado tiene otro tamaño se
+  conserva intacto y se usa clave nueva `<nombre>.<kind>_<n>.sav` en
+  escritorio y `sav:<nombre>:<kind>:<n>` en web; no se inyecta truncado.
+
+### Archivos .7z (y por qué .rar no)
+
+- **`.7z` real en escritorio y web**, lector propio desde la descripción
+  pública del formato, sin dependencias ni licencias nuevas (escritorio
+  usa `lzma` de la stdlib; web, decodificador LZMA generalizado propio,
+  sin tocar el LZMA de CHD). Métodos: Copy, Delta, BCJ x86, LZMA, LZMA2
+  y Deflate; cabecera codificada, bloques sólidos, nombres UTF-16LE y
+  CRC de pack/folder/substream. Se extrae solo el folder destino, con
+  topes de 256 MB (escritorio) / 128 MB (web) desempaquetados y ROM
+  ≤32 MB como antes. La biblioteca lista los `.7z` sin decodificar la
+  ROM en el escaneo. Errores claros por nombre: contraseña AES-256,
+  PPMd/BCJ2/BZip2/BCJ de otras arquitecturas/Zstd, multivolumen, sin
+  ROM y CRC corrupto. Discos Mega-CD dentro de `.7z` fuera de alcance,
+  igual que en `.zip`. Fixtures 20/20 en escritorio y 20/20 en web, y
+  Sonic en `.7z` idéntico byte a byte al `.zip` en captura y estado.
+- **`.rar` no viable limpio** con paridad escritorio+web: la
+  especificación oficial RAR5 describe las cabeceras, no el algoritmo
+  de compresión, y la única descripción completa es el código UnRAR,
+  propietario con restricción de uso para recrear el algoritmo. Las
+  vías reales serían binario externo (no garantizado en el Windows del
+  usuario) o WASM de terceros con licencias que aceptar y atribuir.
+  Por eso `.rar` se detecta por firma (RAR4/RAR5, también con otra
+  extensión) y da error claro: «archivo .rar no soportado todavía:
+  descomprímelo o conviértelo a .zip o .7z», conservando el juego en
+  curso en web. Está en el diálogo de abrir solo para mostrar ese
+  error; no entra en el escaneo de biblioteca.
+
+### Verificado (regresiones finales)
+
+- AUTOPRUEBA OK; PAYLOAD 25 claves idénticas a las fuentes del núcleo.
+- Mega Drive 9/9 exactas (nonblack 71680/26091/71680/38543/11024/
+  39546/57331/1102/59813). Sonic SMS/GG y GG dirigido: hashes y RMS
+  idénticos a la 1.64.
+- 32X nueve: hash y frames de audio 9/9 idénticos a la 1.64 (RMS
+  idénticos salvo Shadow Squadron 316,0→316,1, fase). Cinco nuevos:
+  Doom, NBA Jam T.E. y Corpse Killer idénticos; Mortal Kombat II
+  hashes idénticos con RMS 935,6→935,9 (+0,03 %, fase de audio
+  compatible con HINT +1, captura de lucha correcta); Metal Head
+  hash/RMS difieren leve (RMS 990,4→991,8), determinista al repetir y
+  con misión/HUD correctos en captura: desplazamiento de fase/ruta,
+  no corrupción, sin bisect 32X específico que lo atribuya probado.
+  Combinados Mega-CD 32X (Supreme/Night Trap/Surgical/Corpse):
+  hashes y RMS idénticos. ms/fotograma no afirmados: máquina
+  compartida con carga.
+- Mega-CD 28/28 exit 0. PNG frente a 1.64: 410 comunes, 365
+  idénticos; difieren keio_control (20), Silpheed (19) y SoulStar (6).
+  Keio explicado: la batería cargaba un estado antiguo y la cabecera
+  nueva lo rechaza (`-2`, ruptura declarada), así que la ruta era
+  fresca; con estado fresco/convertido, Keio reproduce 21/21 PNG y el
+  WAV byte-idénticos a la 1.64. Silpheed difiere en 20–22 píxeles de
+  57344 en la franja inferior y SoulStar en 24–267, con planeta/nave/
+  HUD correctos en captura: fase, compatible con HINT +1. WAV: 23/27
+  iguales en frames/RMS; Night Trap solo cambia el pico, Silpheed
+  RMS 2495,9→2482,6 y SoulStar 1644,3→1644,7.
+- Estado: ida y vuelta idéntica, identidad de otra ROM y magic corrupto
+  rechazados sin tocar la máquina, estado antiguo rechazado con
+  mensaje claro, reset igual a arranque limpio, Game Genie limpio al
+  cargar. Muestra de antes-fallidos 13/13 (incl. Brian Lara 320×240 PAL
+  correcto) y montaje de 16 capturas inspeccionado.
+- GUI Tk: biblioteca lista el `.7z`, Sonic desde `.7z` jugable con
+  teclado, menú Región Japón y aviso Lock-On Sonic 2 cargando S&K solo.
+  Web Chromium: Sonic Mega Drive desde `.7z` y `.zip`, multitouch
+  START+derecha+B (soltar START no suelta el resto), error `.rar`
+  claro, CHD Sonic CD PAL intacto, Sonic GG multitouch y Castle modo
+  SMS, sin errores de consola.
+
+### Pendiente y límites de esta fase
+
+Winter Challenge RMS a la mitad por HINT (escucha/análisis pendientes);
+banderas inferiores de ISS Deluxe corruptas (residual previo, también
+sin multitap); Gauntlet 4 con input genérico negro tras las tablas
+(transición no confirmada como gameplay); Wonder Library en negro
+(espera Mega-CD); Mode 4 diferido; mapper Golden sin implementar;
+auditoría EA de muestra, no de los 29 títulos; ok-render ≠ jugable;
+estados anteriores incompatibles. Falta el veredicto de Efren en su
+Windows e iPhone, incluido un `.7z` real creado por él con 7-Zip
+(LZMA2 por defecto, sólido y no sólido) abierto en escritorio y móvil.
+
+## Novedades de la 1.64
+
+Fase Game Gear con la misma metodología que Master System, 32X y
+Mega-CD: barrido completo del fullset local de Efren (373 cartuchos
+`.gg`, no redistribuidos), muestra de gameplay/guardado/web,
+diagnóstico de los patrones que fallaban y correcciones de semántica
+general, con una base de datos pequeña y propia por sha256 exacto
+solo donde el hardware no se puede detectar por cabecera o firma.
+Master System se rebarrió entero tras el cambio para medir regresión.
+
+![Castle of Illusion Game Gear en modo SMS: Mickey y HUD completo a 256×192, antes recortado a 160×144](md2win_1.64_castle_smsmode.png)
+![The Majors Pro Baseball con EEPROM 93C46: menú PENNANT CONTINUE / EXHIBITION / PENNANT START, antes negro](md2win_1.64_majors_eeprom.png)
+![Ernie Els Golf: NEXT ST DAVIDS HOLE 1, 442 yds PAR 4, antes negro](md2win_1.64_ernie_hoyo1.png)
+![Ryu Kyu: rejilla y TOTAL 13000 correctos, antes franjas verticales](md2win_1.64_ryu_kyu.png)
+![Excellent Dizzy Collection en modo SMS y Codemasters: Dizzy bajo el árbol a 256×224](md2win_1.64_excellent_224.png)
+![Fantastic Dizzy en modo SMS: inventario HOME SWEET HOME a 256×224](md2win_1.64_fantastic_224.png)
+![Sonic The Hedgehog Game Gear nativo 160×144: Green Hill con HUD](md2win_1.64_sonic_gg.png)
+![Shining Force Gaiden Final Conflict (T-Eng): diálogo «Oh, a visitor! Perhaps we can read this book»](md2win_1.64_shining_dialogo.png)
+
+Las capturas muestran esas escenas concretas en el harness; no
+prueban por sí solas el juego completo, la progresión larga ni el
+guardado en ruta real de cada título.
+
+### El barrido Game Gear, antes y después
+
+Método comparable en ambas versiones: 373 ROMs × 2 modos (sin input
+e input genérico determinista) × 1800 fotogramas, Game Gear forzado,
+NTSC, con capturas y métricas a 300/900/1800 (hash de imagen,
+colores, dimensión, RMS de audio) y hash cada 60 fotogramas.
+«Ok-render» significa que renderiza una escena reconocible y se
+mueve o suena en esa ventana; **no significa jugable al 100 %** ni
+prueba gráficos correctos en todo el juego, progresión, guardado o
+audio correcto. Los 81 sospechosos se reprobaron con dirigidos de
+3600 fotogramas (Start periódico, pulsos y largo) y los montajes de
+los 373 se inspeccionaron visualmente.
+
+Conteo métrico del barrido genérico:
+
+| Categoría métrica | 1.63 | 1.64 |
+|---|---:|---:|
+| ok-render | 316 | **327** |
+| negro | 13 | **3** |
+| corrupto probable | 10 | 10 |
+| estático sin respuesta al input | 14 | **13** |
+| estático tardío | 11 | 11 |
+| silencioso | 9 | 9 |
+| crash / timeout / fallo de carga | 0 | **0** |
+
+Conteo final tras dirigidos e inspección visual, por patrón:
+
+| Clasificación final | 1.63 | 1.64 |
+|---|---:|---:|
+| ok-render | 350 | **373** |
+| modo SMS degradado (+Codemasters) | 12 | **0** |
+| Codemasters sin firma en negro/corrupto | 4 | **0** |
+| negro por EEPROM | 3 | **0** |
+| corrupto real | 2 | **0** |
+| negro Ernie Els | 1 | **0** |
+| negro Shining Final Conflict [T-Eng] | 1 | **0** |
+
+Es decir: **ok-render 373/373 en el alcance de este barrido** (1800
+fotogramas genéricos + dirigidos de 3600 + inspección visual), los
+23 títulos no-ok finales de la 1.63 pasan a ok-render y **no hay
+regresiones de categoría** (ok→no-ok: 0 en métrica y en final). Los
+46 no-ok métricos restantes son falsos positivos o transiciones
+(menús de dos colores, pantallas que progresan con Start periódico,
+negro transitorio a 1800 que progresa a 3600); todos renderizan
+escena, título o menú reconocible y suenan en al menos un dirigido.
+Esto no es «jugable 100 %»: no se ha jugado entero ningún título de
+los 373 ni se ha probado el guardado de cada uno.
+
+### Patrones corregidos
+
+- **Registros VDP de encendido (power-on)**: sin BIOS, SMS, Game
+  Gear y modo SMS arrancan con los valores oficiales
+  `{36 A0 FF FF FF FF FB 00 00 00 FF}` en vez de registros a cero;
+  con BIOS SMS no se imponen y un reset en caliente los conserva.
+  La causa probada era Ryu Kyu: con registros a cero quedaba una
+  IRQ de frame pendiente que, al escribir su tabla de init VDP,
+  desplazaba los pares de bytes y dejaba la name table y los
+  sprites apuntando a `$0000` (franjas verticales). El mismo patrón
+  arregla Solitaire Poker, que en la 1.63 estaba corrupto en
+  franjas sin que la métrica lo detectara. Buster Ball no tenía
+  fallo: las «barras verdes» eran un fotograma de transición entre
+  menús; con input dirigido llega al partido con robots y
+  temporizador.
+- **Modo SMS dentro de Game Gear (12 títulos)**: Castle of
+  Illusion, Chase H.Q., Excellent Dizzy Collection, Fantastic
+  Dizzy, Olympic Gold, OutRun Europa, Predator 2, Prince of
+  Persia, R.C. Grand Prix, Rastan Saga, Super Kick Off y WWF Steel
+  Cage Challenge son cartuchos SMS en carcasa Game Gear. Ahora el
+  sistema sigue siendo Game Gear (biblioteca, etiqueta y controles
+  de Game Gear) pero el núcleo usa VDP/CRAM de SMS: imagen completa
+  256×192 (256×224 en Excellent y Fantastic), paleta de 6 bits,
+  puertos `$00-$06` de memoria/IO con la semántica de Game Gear
+  (solo el bit de BIOS de `mem_ctrl` tiene efecto; el init serial
+  de R.C. Grand Prix ya no mata cartucho, RAM e IO), **Start actúa
+  como Pausa (NMI)** y el **FM nunca está presente**, como en el
+  hardware Game Gear (Rastan Saga detectaba FM en modo SMS y se
+  quedaba mudo). En escritorio el status dice «Game Gear modo SMS»
+  también en la línea periódica de fps, la imagen se muestra en
+  aspecto 4:3 y en web el botón táctil pasa de START a **PAUSA**
+  con el mismo status. Los 12 se inspeccionaron a tamaño nativo:
+  Mickey y HUD, carretera de Chase, Dizzy a 224 líneas, inventario
+  de Fantastic, pista de R.C. Grand Prix, montañas de Rastan con
+  sonido PSG, jaula de WWF, etc.
+- **Mapper Codemasters completo**: registros de banco en cualquier
+  dirección de cada slot `$0000/$4000/$8000`, bancos iniciales
+  0/1/0, sin protección del primer KB y RAM de 8K en `$A000-$BFFF`
+  con el bit 7 del slot 1. La firma solo caza 3 de los 8 reales en
+  Game Gear, así que Drop Zone, Micro Machines 2, Pete Sampras
+  Tennis, S.S. Lucifer y Ernie Els entran por la base de datos
+  (abajo); Cosmic Spacehead, Fantastic Dizzy y Micro Machines ya
+  entraban por firma y Excellent Dizzy combina modo SMS y
+  Codemasters. Super Kick Off **no** es Codemasters y no se trata
+  como tal. Los 4 Codemasters SMS (Cosmic, Dinobasher, Fantastic,
+  Micro Machines) se reprobaron sin regresión.
+- **EEPROM 93C46 (3 títulos)**: The Majors Pro Baseball, World
+  Series Baseball '95 y World Series Baseball V1.1 estaban en
+  negro siempre, no solo sin guardar: su rutina serie esperaba una
+  EEPROM que no existía y nunca salía del sondeo. Se modela el
+  protocolo real que usa el código (CS/CLK/DI en `$8000`, DO en
+  lectura, instrucciones x16 READ/WRITE/ERASE/EWEN/EWDS/ERAL/WRAL,
+  64 palabras = 128 bytes) con backup propio de 128 bytes; un
+  `.sav` legado de 32K conserva su prefijo de 128 bytes. Los tres
+  llegan a sus menús (PENNANT/EXHIBITION, RELIEF PITCHER,
+  PITCHER SELECT) y en web/escritorio anuncian backup EEPROM de
+  128 bytes sin crear `.sav` vacío. **Guardar en ruta de juego real
+  no está ejercitado**: en las rutas cortas probadas el backup
+  queda todo-$FF porque el juego solo lee al arrancar; la
+  persistencia está probada a nivel de protocolo y backup, no
+  editando un equipo entero o guardando tras un partido.
+- **Ernie Els Golf y Nomo's World Series Baseball**: Ernie estaba
+  en negro por el mapper Codemasters incompleto (escribía el banco
+  del slot 1, que se ignoraba); con el mapper completo y backup de
+  8K llega al hoyo 1 de St Davids. Nomo usa SRAM de 256 bytes en
+  la ventana exacta `$8008-$8107`; se modela con backup de 256
+  bytes (un `.sav` legado de 32K migra los bytes 8..263). Su menú
+  y campo renderizan, pero **su guardado tampoco está ejercitado**
+  en ruta corta.
+- **Shining Force Gaiden Final Conflict [T-Eng]**: la traducción
+  nunca ejecuta su init VDP (su cadena de arranque no retorna al
+  código que lo llama) y esperaba para siempre una IRQ de frame
+  que nunca se habilitaba. No hay arreglo general honesto sin el
+  original japonés para discriminar, así que lleva un **quirk
+  etiquetado como hack de traducción** solo para su sha256 exacto:
+  preset de registros VDP y forzado de modo 4/pantalla/IRQ en
+  escrituras VDP. Con Start llega al diálogo y a los slots; sin
+  Start el barrido genérico sigue en negro, como en la 1.63.
+- **Base de datos por sha256 exacto (22 entradas, propia y
+  documentada en el código)**: 12 de modo SMS, 5 Codemasters sin
+  firma (incluido Ernie), 3 EEPROM, Nomo y Shining. Solo caza esos
+  sha256 exactos de la ROM sin cabecera copier: otras revisiones o
+  regiones de los mismos títulos no entran automáticamente (el
+  selector manual de mapper sigue mandando donde aplica).
+- **Backup por juego y estados v5**: EEPROM 128 bytes, Ernie 8K,
+  Nomo 256 bytes y el resto 32K; ya no se crea un `.sav` vacío
+  todo-$FF. El estado SMS/Game Gear sube a v5 con los campos
+  nuevos (special/modo SMS) validados; acepta v4/v3 validando
+  sistema/región/mapper y conservando el special/modo actuales, y
+  v2 solo por sistema. Un estado incompatible se rechaza, no se
+  carga corrupto.
+
+### Master System rebarrido: sin regresión
+
+Tras el power-on y el Codemasters completo, los 333 SMS se
+rebarrieron con el mismo método: métrica idéntica a la 1.63 y final
+**ok-render 315 · estático tardío 16 · silencioso 2 · negro 0 ·
+corrupto 0**, idéntico a la 1.63, con 0 cambios de categoría y hash
+de imagen a 1800 fotogramas idéntico en **330/333** (los 3 que
+difieren son fase desplazada por el power-on, con escenas correctas
+en dirigidos; Strider cae en una transición negra del guion
+genérico y progresa en los dirigidos). Sega Chess sigue cerrado y
+los 4 Codemasters SMS dan el mismo hash que en la 1.63.
+
+### Verificado
+
+- Sintéticos propios del núcleo SMS/Game Gear: **76/76** (power-on
+  y reset, Codemasters por slots/RAM, protocolo EEPROM y legado,
+  modo SMS puertos/FM/CRAM/224/Pausa, ventana Nomo, quirk Shining,
+  estados v5 ida/vuelta y rechazos).
+- Juegos antes fallidos en harness y por el frontend sin ventana:
+  los 12 modo SMS, 8 Codemasters, 3 EEPROM, Ernie, Nomo, Ryu,
+  Buster, Shining, Sonic Game Gear/SMS y Sega Chess, con capturas
+  inspeccionadas y sonido en todos.
+- Muestra representativa de 36 Game Gear (en la 1.63): 28 jugable
+  demostrado, 5 menú/intro, 3 bloqueados por modo SMS —esos 3
+  (Castle, Fantastic, OutRun Europa) son los que esta versión
+  desbloquea— y 0 fallos fuera de ese patrón; estéreo real donde
+  el juego panea y ningún cuelgue esperando cable link en
+  solitario en la muestra. El **cable link real entre dos consolas
+  no está modelado**: los juegos de enlace se prueban en solitario.
+- GUI de escritorio real (Tk en Xvfb): biblioteca retro intacta,
+  Castle en sistema Game Gear con modo SMS, imagen 256×192 mostrada
+  512×384 y status periódico «Game Gear modo SMS | … fps |
+  intérprete | NTSC | 512x384» tras pulsar Return (Pausa); Majors
+  con backup EEPROM de 128 bytes sin crear `.sav`; Sonic Game Gear
+  nativo 160×144 con Start y derecha por teclado hasta gameplay.
+- Web Chromium con el HTML final 1.64 (viewport móvil 390×844):
+  Sonic Game Gear con START y multitouch START+derecha+1 con
+  soltado independiente hasta gameplay; Castle con **PAUSA**,
+  status «Game Gear modo SMS», aspecto 4:3 y multitouch PAUSA+1;
+  Majors con backup EEPROM [kind 2, 128 bytes] y menú; **0 errores**
+  de consola. Es Chromium emulado, no el iPhone de Efren.
+- Regresiones del resto de sistemas: Mega Drive **9/9** exactas;
+  32X nueve + cinco nuevos y cuatro combinados Mega-CD 32X con
+  hash/audio idénticos a la 1.63; Mega-CD **28/28** con **PNG
+  410/410 byte-idénticos** a la batería 1.63 y audio idéntico en
+  los comunes. Autoprueba del `.pyw` final compilando el núcleo
+  desde cero: **AUTOPRUEBA OK** (256×224 azul uniforme).
+- Sonic SMS/Game Gear difiere de la 1.63 solo en un hash tardío del
+  guion dirigido (determinista al repetir, capturas de Green Hill
+  correctas en ambas); compatible con el cambio de power-on, causa
+  no aislada en esta batería. No se afirman ms/fotograma de esta
+  versión: las medidas fueron en máquina compartida con carga.
+
+### Pendiente y límites de esta fase
+
+Guardar/continuar en ruta real de los 3 EEPROM y de Nomo; otras
+revisiones/regiones fuera de la base de datos por sha256; el quirk
+de Shining es de hack, no de hardware; cable link real no modelado;
+Sports Pad y gafas 3D de SMS siguen sin modelar; y falta el
+veredicto de Efren en su Windows y su iPhone (fps, audio, multitouch
+y Safari), que ninguna prueba en máquina compartida sustituye.
+
+## Novedades de la 1.63
+
+Fase Master System con la misma metodología que Sega CD y 32X:
+barrido completo del fullset local de Efren (333 cartuchos `.sms`,
+no redistribuidos), muestra de gameplay, auditoría del núcleo con
+sintéticos propios, diagnóstico de los patrones que fallaban y
+solo correcciones de semántica general, sin parches por título.
+Game Gear comparte el núcleo SMS y hereda las correcciones que le
+aplican; su barrido completo queda para una fase posterior, así
+que esta versión no afirma el catálogo Game Gear entero.
+
+![Shadow Dancer: gameplay con el ninja en la calle, antes negro sin BIOS](md2win_1.63_shadowdancer_gameplay.png)
+![Earthworm Jim SMS: gameplay oscuro con personaje, plataformas y HUD x3](md2win_1.63_earthwormjim_gameplay.png)
+![Sega Chess: tablero 3D completo con WHITE TO MOVE, antes negro al pulsar un botón](md2win_1.63_segachess_tablero.png)
+![Micro Machines Codemasters: menú Head to Head de selección de personaje en 224 líneas](md2win_1.63_micromachines_menu.png)
+![Back to the Future Part III en PAL automático: jinete en el desierto con marcador 000100](md2win_1.63_backtofuture3_pal.png)
+![Gangster Town con light phaser: rejilla SHOOT IN YOUR NAME con RRRR registrado apuntando a la R](md2win_1.63_gangstertown_phaser.png)
+![Wanted con light phaser: escena 1 frente al BAR con HUD de vida y puntuación](md2win_1.63_wanted_phaser.png)
+
+Las capturas muestran esas escenas concretas en el harness; no
+prueban por sí solas el juego completo ni la puntería fina en
+hardware real.
+
+### El barrido, antes y después
+
+Método comparable en ambas versiones: 333 ROMs × 2 modos (sin
+input e input genérico determinista) × 1800 fotogramas, sin BIOS,
+con capturas y métricas a 300/900/1800 (hash de imagen, colores,
+altura, RMS/pico de audio). «Ok-render» significa que renderiza y
+se mueve o suena en esa ventana; **no significa jugable** ni
+prueba progresión, guardado o audio correcto. Los sospechosos se
+reprobaron con región opuesta, pulsos dirigidos, 3600 fotogramas
+y paddle/phaser donde aplicaba, y los montajes etiquetados de los
+333 se inspeccionaron visualmente.
+
+| Clasificación final | 1.62 | 1.63 |
+|---|---:|---:|
+| ok-render | 282 | **315** |
+| negro | 14 | **0** |
+| estático tardío (menú/título que el input genérico no navega) | 20 | **16** |
+| estático sin respuesta al input | 7 | **0** |
+| corrupto probable | 7 | **0** |
+| silencioso | 3 | **2** |
+| crash / timeout / fallo de carga | 0/333 | **0/333** |
+
+Comparación título a título contra la 1.62: **mejora 36, igual
+297, empeora 0**. La métrica automática sin el reprobar dirigido
+da en la 1.63 ok-render 304, negro 2, estático tardío 18, sin
+respuesta 4, corrupto probable 3 y silencioso 2; los dos negros
+métricos son transiciones a 1800 fotogramas que con input dirigido
+o más tiempo llegan a gameplay/tablero (Earthworm Jim y Sega
+Chess, ver abajo). En el barrido 1.63 la región automática nueva
+dejó 161 juegos en PAL y 172 en NTSC, el FM automático estuvo
+presente en 19 japoneses y el mapper Codemasters se detectó en 4.
+
+Los 18 no-ok finales son 16 menús/títulos estáticos tardíos (ALF,
+American Baseball, Basket Ball Nightmare, California Games II,
+GP Rider, Great Baseball, Micro Machines en su menú de 224
+líneas, Monopoly, Parlour Games, Populous, Pro Yakyuu,
+R.C. Grand Prix, Rampart, Reggie Jackson, Trivial Pursuit y WWF;
+con pulsos dirigidos la mayoría progresa, así que no es evidencia
+de fallo del núcleo) y 2 homebrew silenciosos pero animados
+(Digger Chan y Pong Master 4k, RMS 0 también con input dirigido;
+sin referencia no se afirma que deban sonar).
+
+### Patrones corregidos
+
+- **Arranque sin BIOS como post-BIOS (Shadow Dancer, Ace of
+  Aces)**: sin BIOS, la máquina quedaba con SP=$FFFF y el primer
+  `call` de esos cartuchos, anterior a su `ld sp`, escribía el
+  retorno sobre los registros de banco $FFFD/$FFFE y dejaba el
+  banco 1 a cero: negro silencioso. Ahora, sin BIOS, se inicializa
+  como deja la BIOS la máquina (SP=$DFF0, registro VDP 10=$FF y su
+  contador a $FF, para que no llueva una IRQ de línea por línea
+  mientras el juego programa el VDP con `outi`). Con BIOS fijada
+  no se impone nada; quitar la BIOS resetea SMS, nunca Game Gear.
+- **Mapper Codemasters por firma, con selector**: la detección
+  antigua solo elegía Codemasters si no había cabecera TMR SEGA,
+  así que Cosmic Spacehead, Dinobasher, Fantastic Dizzy y Micro
+  Machines (con cabecera) caían en mapper Sega (negro/morado) y
+  tres japoneses sin cabecera de 128K (Argos, Solomon, Loletta)
+  caían en Codemasters (negro/basura). Ahora se detecta la firma
+  real en $7FE0 (`$10` … `$93`, ceros en 10–15 y producto TMR
+  000000; en los 333 da exactamente esos 4, sin falsos positivos),
+  se quita la heurística sin-cabecera y el mapper Codemasters
+  modela 32K fijos + banco en el slot 2 + RAM con el bit 7 del
+  slot 1. Nuevo selector persistente **Emulación > Mapper SMS/GG**
+  (Auto firma / Sega / Codemasters / Korean / MSX; también en web
+  y `--sms-mapper` en headless) para lo que la firma no cubre.
+- **FM YM2413 como en hardware: auto Japón / siempre / nunca**:
+  la unidad FM estaba «siempre instalada» también en exportación,
+  y el motor de sonido compartido de Walter Payton Football,
+  American Pro Football y Wanted la detectaba por $F2 y tomaba una
+  ruta FM que en esos cartuchos export se corrompe (negro, pila y
+  bancos destrozados). Ahora el modo por defecto es **Auto
+  Japón**: FM presente solo en máquina/juego japonés (cabecera
+  región Japón o pista Japan/(J) en el nombre), ausente en
+  exportación/PAL como en hardware ($F0–$F2 leen $FF), con
+  selector **Emulación > FM SMS (YM2413)** Auto Japón / Siempre /
+  Nunca (web y `--sms-fm` igual) para quien quiera la música FM
+  occidental como extra opt-in. $F2 devuelve los bits 1–0 y el
+  mute PSG sigue la tabla real: 00 solo PSG, 01 solo FM, 02
+  ninguno, 03 ambos. En Game Gear $F0–$F2 leen $FF.
+- **Contador V completo, overshoot y LSB $BF**: la tabla del
+  contador V estaba mal en NTSC 192 y PAL 224/240 (valores que un
+  polling de raster/vblank esperaba no llegaban nunca); ahora es
+  la tabla completa región × altura. El exceso de la instrucción
+  que cruza el fin de línea se arrastra a la línea siguiente en
+  vez de regalarse (la CPU corría hasta un 1,3 % rápida respecto
+  a VDP/audio). La primera escritura al puerto de control $BF
+  actualiza el byte bajo de la dirección al instante, como en
+  hardware (patrón del que depende Cosmic Spacehead).
+- **Status sin efectos laterales de render**: colisión, overflow
+  y quinto sprite se calculaban al pintar, así que repintar o
+  leer status a mitad de fotograma rearmaba flags ya consumidos.
+  Ahora los sprites se evalúan una vez por línea, separados del
+  render, y el repintado es puro.
+- **Fase IRQ/contador de línea (Sega Chess, Earthworm Jim)**: dos
+  negros que quedaban tras el primer rebarrido. Sega Chess hace
+  polling del bit 7 de status con la IRQ de fotograma activa; al
+  afirmarse la IRQ en el borde de línea, el handler siempre
+  limpiaba el flag antes de que el polling lo viera (deadlock con
+  pantalla apagada). Earthworm Jim programa IRQ de línea con
+  registro 10=$23 y espera valores V concretos ($6B/$90/$91/$A8/
+  $A9); nuestra primera IRQ caía una línea tarde y se perdían el
+  encendido de pantalla y el update de juego (negro con música).
+  Corrección general: la aceptación de la IRQ del VDP se retarda
+  1 instrucción al subir la línea de IRQ (frame o línea, también
+  al habilitarla por registro), la fase inicial del contador de
+  línea al cargar en la línea 0 va −1 (primera IRQ en V=registro
+  10; periodo registro 10+1 al recargar) y, cuando frame y línea
+  coinciden, la primera lectura de status en la línea de frame no
+  limpia el pendiente de línea (Spider-Man distingue ambas IRQ
+  por el bit 7; sin esta separación quedaba negro). Es una fase
+  intra-línea calibrada con los juegos, no medida en hardware
+  (ver límites).
+- **Light phaser y paddle SMS**: nuevos periféricos en
+  **Controles > Puerto 1/2** (escritorio y web), con ratón sobre
+  la imagen o toque en web; el paddle también se mueve con
+  Izquierda/Derecha si el ratón está fuera. El phaser modela
+  gatillo por TL, TH bajo el resto de la línea al pasar el haz
+  por la mira con apertura vertical de ±8 líneas (los juegos
+  exigen ≥5 muestras; con una sola línea el disparo se rechazaba)
+  y latch H en la escala real `H = 22 + x/2`, con el contador H
+  crudo en la misma escala para que el latch por TH y el del
+  phaser coincidan. Probado: Marksman Shooting/Trap Shooting/
+  Safari Hunt arrancan en sus bandas, Gangster Town registra las
+  letras correctas de la rejilla (RRRR apuntando a 128,96; IIII
+  en 64,64) y Wanted llega a la escena del BAR. El paddle modela
+  el auto-toggle TR japonés a 8 kHz y la selección por TH con eco
+  TR de exportación; Woody Pop responde diferencial a
+  izquierda/centro/derecha. **Sports Pad y gafas 3D aún no están
+  modelados** (los juegos 3D se ven con imagen de un ojo).
+- **Región automática PAL**: la cabecera TMR no distingue PAL de
+  NTSC y todo SMS arrancaba NTSC salvo ajuste manual. Ahora, en
+  automático, un nombre solo-Europa (Europe/(E) sin USA/Japan/
+  World/(U)/(J)/(UE)/(JU)) arranca PAL, más Back to the Future
+  Part III (UE) en la base de datos porque en NTSC queda negro
+  silencioso y en PAL es gameplay; el resto NTSC. El ritmo sin
+  audio pasa a 59,92/49,70 Hz en SMS/Game Gear. Ojo: si renombras
+  la ROM quitando la pista de región, el automático puede fallar;
+  la región manual sigue mandando.
+- **Detección Game Gear/copier**: la detección por cabecera
+  reconoce Game Gear (regiones 5–7) y quita la cabecera de
+  copiadora de 512 bytes también en frontend/web y en `.bin`, no
+  solo en el núcleo.
+- **Backup sin `.sav` vacío**: todo SMS/Game Gear anunciaba SRAM
+  de 32K y generaba `.sav` aunque el cartucho no tuviera memoria.
+  Ahora no se crea ni se persiste un `.sav` todo-$FF sin cambios
+  (escritorio y web); el tamaño sigue siendo 32K universal y la
+  carga de `.sav` existentes no cambia (ver límites).
+- **Estados v4**: el blob SMS/Game Gear pasa a v4 (campos IRQ al
+  final) y valida sistema, PAL/NTSC y mapper al cargar: un estado
+  de otra región/mapper se rechaza en vez de cargarse corrupto.
+  Se aceptan estados v3 (misma validación, fase IRQ a cero) y v2
+  legado (solo validación de sistema).
+- **Game Gear compartido**: con BIOS SMS fijada, Game Gear ya no
+  hereda `mem_ctrl` que le impedía arrancar; ignora el
+  cart-disable de $3E como en hardware; los modos TMS usan la
+  CRAM 16–31 en vez de la paleta fija TMS; el puerto serie $05
+  tiene los bits 0–2 de solo lectura. El reset conserva
+  RAM/VRAM/CRAM/RAM de cartucho y el hash de estado cubre mapper,
+  puertos y dirección VDP.
+
+### Verificado
+
+- Sintéticos propios: 59/59 de la integración (SP/registro 10/
+  BIOS/Game Gear, firma y slots Codemasters, japoneses sin
+  cabecera, modos FM/$F2/mute por RMS, contador V en 20 casos,
+  overshoot exacto NTSC/PAL, LSB $BF, status/repintado/overflow,
+  Game Gear mem/TMS/serie, latch H, paddle TH+toggle japonés,
+  phaser TH/gatillo/latch, reset, estados v3/v2, hash) y 29/29
+  de la fase IRQ/phaser (registro 10 = 0/1/35 en NTSC y PAL,
+  polling de status con EI/DI, retardo exacto de 1 instrucción,
+  coincidencia frame+línea, apertura phaser ±8 y latch
+  `22+x/2`, paddle intacto, estados v4/v3/v2).
+- Muestra de gameplay de 46 juegos en la 1.62 (29 jugables
+  demostrados, 1 mixto, 3 solo menú/escena, 7 bloqueados por
+  periférico y 6 fallos reales) como base de patrones; los
+  fallos de esa muestra quedan cerrados o explicados arriba.
+- Regresiones del resto de sistemas: Mega Drive 9/9 exactas;
+  32X nueve originales y cinco nuevos con hash de imagen, nonblack
+  y RMS idénticos a la 1.62; combinados Mega-CD 32X idénticos;
+  batería Mega-CD 28/28 con WAV idénticos y PNG 378/378
+  byte-idénticos a la 1.62; Sonic SMS gameplay y Sonic Game Gear
+  gameplay dirigido; GUI Tk real con los menús nuevos Mapper/FM/
+  Paddle/Phaser y diseño retro intacto; web Chromium con Sonic
+  SMS, selectores nuevos y multitáctil verificado. AUTOPRUEBA OK
+  en la copia final 1.63 y web final comprobada en Chromium sin
+  errores de consola.
+- Solo cambian `sms.c`, `sms.h` y `api.c` del núcleo embebido
+  respecto a la 1.62; las otras 22 fuentes embebidas son
+  byte-idénticas. Falta el veredicto de Efren en su Windows/iPhone
+  (incl. paddle/phaser con ratón y toque reales).
+
+## Novedades de la 1.62
+
+Muestra 32X ampliada con los cinco cartuchos y el cuarto combinado
+que pedía la 1.61, con la misma metodología: reproducir el fallo,
+encontrar el patrón general, sintético discriminante propio y
+corrección de semántica, sin parches por título y sin prometer el
+catálogo entero. Tres de los nuevos no arrancaban o no pasaban del
+menú en la 1.61 por tres bordes generales distintos; Doom y Mortal
+Kombat II ya eran jugables y quedan como regresión de la muestra.
+
+![Doom (Europa) PAL: hangar del nivel 1, pistola y HUD AMMO 50 / HEALTH 100 %](md2win_1.62_doom_gameplay.png)
+![Metal Head: misión controlable, cabina POWER 100 / TIME 356 / MISSION START](md2win_1.62_metalhead_mision.png)
+![NBA Jam Tournament Edition: partido Phoenix contra L.A. Clippers, THREE POINTS](md2win_1.62_nbajam_partido.png)
+![Mortal Kombat II (Europa) PAL: FIGHT!! Kung Lao contra Baraka](md2win_1.62_mk2_lucha.png)
+![Corpse Killer (Europa) Mega-CD 32X: gameplay AIRSTRIP con zombis, cruceta y HUD](md2win_1.62_corpsekiller_gameplay.png)
+
+- **EEPROM/SRAM del cartucho visible con RV=1 (NBA Jam T.E.)**: el
+  juego accede a su EEPROM serie Acclaim en `$200000/$200001` con
+  ADEN=1 poniendo RV=1 (el cartucho vuelve al 68K), pero el remapeo
+  32X reclamaba todo `$000000-$3FFFFF` antes que el dispositivo y la
+  EEPROM nunca recibía nada: pantalla de error de franjas y halt del
+  68K. Ahora el dispositivo de guardado del cartucho decodificado en
+  el espacio bajo precede al remapeo solo cuando el cartucho está
+  visible al 68K (sin ADEN o con RV=1); con ADEN=1 y RV=0 el
+  adaptador sigue reclamando el espacio, como en hardware. Vale
+  también para SRAM y para accesos de palabra descompuestos en bytes.
+  Sintético I2C a nivel de bus: 4 ok/4 FAIL → 8/8.
+- **Handshake COMM partido por el lote SH-2 (NBA Jam T.E., carga del
+  partido)**: un SH-2 que escribe un estado en COMM y lo relee acto
+  seguido podía quedar partido por el fin del lote de ejecución: el
+  68K aplicaba su limpieza de COMM entre la escritura y la relectura,
+  orden imposible en tiempo continuo, y ambos quedaban en espera
+  mutua (negro con música). En cada escritura COMM del 68K se
+  adelantan 16 ciclos SH-2 prestados y la deuda se descuenta de los
+  ciclos siguientes, sin cambiar el ritmo medio. Sintético de
+  carrera con 4001 ventanas de lote: 2 cuelgues → 0.
+- **Pilas SH-2 del firmware HLE (Metal Head)**: las pilas de arranque
+  estaban desplazadas 4 KiB abajo (master `0603F000`, slave
+  `0603E000`); un juego que pone el slave en `0603F000` y usa el
+  master tal cual compartía pila entre ambos SH-2 y las IRQ se
+  pisaban PC/SR/PR hasta colgar el handshake tras el logo. Ahora
+  master `06040000` y slave `0603F000`, en cartucho y en combinado
+  Mega-CD 32X. Sintético con PEN: 7 ok/3 FAIL → 10/10.
+- **PEN bit13 (Tempo beta)**: el status VDP `2000410a` ponía PEN=1
+  siempre; el manual dice que la aprobación de acceso a paleta es 1
+  solo en H/VBlank o en modo directo. Tempo sondea PEN=0 por cada
+  palabra de una tabla y quedaba en bucle infinito con el menú
+  dibujado y sin confirmar. FEN bit1 queda como aproximación
+  documentada (ver «Límites honestos»).
+- **Cabecera del módulo SH-2 en combinados (Corpse Killer)**: el
+  arranque Mega-CD 32X exigía que el módulo copiado al framebuffer
+  empezara por el literal `MARS`, pero ese campo de 16 bytes es el
+  nombre del módulo (aquí `CORPSEKILLER_32X`), no una firma: el
+  firmware HLE no copiaba nada a SDRAM y el 68K esperaba M_OK/S_OK
+  en negro para siempre. Ahora la cabecera se valida por su
+  estructura: nombre texto imprimible con relleno a cero, destino y
+  PC master/slave dentro de SDRAM, tamaño no cero que cabe tras la
+  cabecera y VBR cero o en SDRAM. Sintético: 9/9 (los nombres
+  arbitrarios arrancan; basura, destino/PC fuera, tamaño 0 o
+  excesivo y VBR basura se rechazan).
+- **Jugado en la 1.62 integrada** (capturas inspeccionadas, input
+  diferencial contra control sin input donde aplica): Doom (Europa)
+  PAL hasta gameplay del nivel 1 con mover/girar/disparar, daño y
+  muerte, hash y RMS idénticos a la corrida de la 1.61; Metal Head
+  hasta misión controlable (el control sin input sigue otra ruta:
+  hash distinto desde el primer movimiento); Mortal Kombat II
+  (Europa) en PAL forzado hasta lucha Kung Lao contra Baraka con
+  HUD, rondas y audio, RMS idéntico a la 1.61; NBA Jam T.E. hasta
+  partido Phoenix contra L.A. Clippers con THREE POINTS, marcador y
+  EEPROM escrita (48 bytes no-FF); Corpse Killer (Europa) combinado
+  desde arranque en frío hasta menú y gameplay AIRSTRIP con el
+  **mando en el puerto 2** (cruceta que se mueve con la cruceta,
+  disparo con B, salud bajando por ataques; la pistola iría en el
+  puerto 1, no probada con pistola real). **Tempo es una beta**
+  (1995-02-07, checksum de cabecera 0000): con el arreglo de PEN el
+  menú confirma y llega al nivel, pero ese nivel es demo — con input
+  y sin él los hashes y el RMS son idénticos fotograma a fotograma y
+  al terminar vuelve al logo —, así que **no se afirma Tempo jugable
+  sin un retail**; su PWM nunca se inicializa en esta beta.
+- **Verificado**: sintéticos finales NBA EEPROM 8/8 + carrera COMM
+  0/4001, Metal/PEN 10/10 y Corpse 9/9 sobre el núcleo integrado;
+  AUTOPRUEBA OK; regresiones Mega Drive 9/9 exactas; SMS/Game
+  Gear/FM con nonblack y audio idénticos a la 1.61; nueve 32X a 1800
+  fotogramas con hash RGB, nonblack y frames de audio idénticos a la
+  1.61 y 11,1–16,7 ms/fotograma en máquina compartida; combinados
+  Supreme Warrior, Night Trap y Surgical Strike con hash y RMS
+  idénticos a antes del arreglo, más Corpse Killer arrancando;
+  batería Mega-CD integrada 28/28 exit 0 (incluidos Supreme con swap
+  disco 1→2, Surgical y Night Trap discos 1/2); web Chromium carga
+  NBA Jam T.E. 32X (logo Iguana, NTSC) y Corpse Killer CHD combinado
+  (PAL, CHD por rangos, logo U-Direct) sin errores de consola, con
+  el diseño retro intacto. Falta el veredicto de Efren en su
+  Windows/iPhone (incl. fps 32X y el mando en puerto 2 de Corpse
+  Killer). Los estados guardados de versiones anteriores pueden ser
+  incompatibles por el cambio de núcleo.
+
+## Novedades de la 1.61
+
+Fase 32X con la misma metodología que Sega CD: inventario de
+contrato completo (SH-2, VDP, caché, bus, DREQ, DMAC, PWM, FRT,
+WDT, FEN, COMM, firmware HLE y combinado), sintéticos propios
+sin ROM ni BIOS ajenos, y solo correcciones de semántica general
+discriminadas por un sintético que fallaba antes. Sin parches por
+título y sin prometer el catálogo 32X entero: la muestra real
+sigue siendo los nueve cartuchos de Efren + Supreme Warrior,
+Surgical Strike y Night Trap como combinados.
+
+![Knuckles Chaotix: gameplay con HUD score/time/rings](md2win_1.61_chaotix_gameplay.png)
+![Kolibri: pantalla Enter password con el colibrí](md2win_1.61_kolibri_password.png)
+![Virtua Fighter: PLAYER SELECT con Akira](md2win_1.61_virtuafighter_select.png)
+
+- **SH-2, semántica corregida** (sintéticos 91 PASS/12 FAIL →
+  103/103, también limpios con UBSan+ASan; el original abortaba
+  por UB en MAC): DIV0U limpia T además de M/Q; MAC.W con S=1
+  satura a 32 bits solo en MACL y pone el LSB de MACH en overflow
+  (antes saturación genérica de 48 bits), MAC.L con S=1 satura
+  solo los 48 bits, y el acumulador de 64 bits envuelve sin UB;
+  instrucción ilegal y TRAPA ya no tocan IMASK; SR se enmascara a
+  `0x3F3` en LDC/LDC.L/RTE y en el SR empujado; DIVU con OVFIE
+  genera su IRQ (IPRA bits 3-0, VCRDIV), que no existía; la IRQ
+  de DMA canal 0 usa el nivel IPRA bits 15-12 (el canal 1 ya usaba
+  11-8); SHAD/SHLD/ADDV/SUBV sin UB en los extremos.
+- **FRT y composición** (sintéticos 72 ok/4 FAIL → 76/76):
+  CCLRA es FTCSR bit0, no TCR bit1 (TCR bits 1-0 son CKS, el
+  divisor): con CKS=0/1 FRC nunca reiniciaba al comparar y con
+  CKS=2 reiniciaba aunque CCLRA estuviera a 0; además OVF ya no
+  se pone en el tick en que CCLRA deja FRC=0, solo al envolver.
+  El fotograma compuesto retenido se invalida en reset, al apagar
+  el 32X (cambio de juego) y al cargar estado: antes podía servirse
+  el fotograma del juego/estado anterior si coincidían las medidas.
+- **PRI/240 no se tocan**: la propuesta decía PRI bit13 / 240
+  bit7, pero el manual 32X describe el registro Bitmap Mode por
+  bytes (byte bajo: PRI bit7, 240 bit6, M1/M0 bits 1-0; byte alto:
+  PAL bit15 solo lectura). El código actual (máscara `0xC3`,
+  PRI=`0x80`, 240=`0x40`) coincide con el manual y los nueve +
+  combinados componen bien con él; sintético: escribir `0x2001`
+  se lee `0x0001`. Cambiarlo a bit13 habría roto la composición.
+- **Inventario honesto** (implementado/deducido/no ejercitado):
+  quedan como huecos conocidos el timing (caché sin líneas, sin
+  wait states ni contención, DMA auto instantáneo, DREQ1 por
+  sondeo, FEN siempre listo), WDT sin reset, firmware HLE sin
+  funciones, FRT sin input capture y la rama en delay slot fuera
+  de la regla rts/rte. Ver «Límites honestos». Para discriminarlos
+  harían falta títulos fuera de la muestra (Doom, Metal Head o
+  Tempo, Mortal Kombat II o NBA Jam T.E., y un cuarto combinado
+  como Corpse Killer o Slam City).
+- **Verificado**: sintéticos integrados A 103/103 (+UBSan/ASan) y
+  B 76/76 (dos premisas de test cruzadas entre fases, CCLRA y el
+  nivel DMA ch0, documentadas en el checkpoint; no regresión de
+  código); AUTOPRUEBA OK; regresiones Mega Drive 9/9 exactas;
+  SMS/Game Gear/FM con imagen y audio; nueve 32X a 1800
+  fotogramas con hash RGB, nonblack, frames de audio y RMS
+  idénticos a la 1.60 en los nueve y 10,8–15,9 ms/fotograma en
+  máquina compartida (capturas inspeccionadas: Chaotix gameplay
+  con HUD, Kolibri password, Virtua Fighter select, Star Wars
+  logo); batería Mega-CD integrada 28/28 exit 0, incluidos los
+  combinados Supreme (swap disco 1→2), Surgical y Night Trap
+  discos 1/2; web Chromium carga Knuckles Chaotix 32X sin errores
+  de consola. Falta el veredicto de Efren en su Windows/iPhone
+  (incl. fps 32X). Los estados guardados de versiones anteriores
+  pueden ser incompatibles por el cambio de núcleo.
+
+## Novedades de la 1.60
+
+Cuatro patrones generales de la HLE que exponian Surgical
+Strike (Brasil, Sega CD 32X), Night Trap (Europa, Mega-CD
+32X) y Popful Mail (USA); Ecco the Dolphin (Europa) ya
+funcionaba en la 1.59 sin cambios. Sin parches por titulo:
+semantica del contrato BIOS/CDC/SH-2 que faltaba. La HLE
+sigue siendo parcial: no se promete el full set de Sega CD
+sin probarlo entero (auditoria de patrones en el informe
+de entrega).
+
+![Surgical Strike: gameplay](md2win_1.60_surgical_gameplay.png)
+![Popful Mail: gameplay](md2win_1.60_popful_gameplay.png)
+![Night Trap: gameplay FMV con interfaz](md2win_1.60_nighttrap_gameplay.png)
+![Night Trap disco 2: pide el CD 1](md2win_1.60_nighttrap_cd2.png)
+
+- **Deteccion de combinado Mega-CD 32X**: no basta la
+  cabecera IP `SEGA 32X`; Surgical dice `SEGA GENESIS` y
+  lleva el sufijo en el identificador de volumen del
+  sector 0 (`S_STRIKE32X`). Nucleo, escritorio y web miran
+  tambien ese campo (bytes 16..27 tras `SEGADISCSYSTEM`).
+- **SH-2: rama en el delay slot de un retorno**: el destino
+  de retorno ya comprometido manda y la rama anidada no lo
+  sobrescribe ni cambia PR (Surgical: `rts` con `bsr` en su
+  delay slot repetia la limpieza de framebuffer sin llegar
+  al handshake COMM). Solo retornos (`rts`/`rte`): la regla
+  general para toda rama en delay slot rompia Chaotix y VR
+  Deluxe, verificado por biseccion.
+- **CDC: primer sector inmediato**, siguientes a 75/s. El
+  cargador de Digital Pictures espera el primer sector en
+  su primer sondeo CDCSTAT; con un periodo completo de
+  espera su reintento negaba el contador y la cabecera de
+  chunk quedaba `$FFFF`, colgando el master SH-2.
+- **CDBSTAT `bios_status.w`**: el estado va en ambos bytes
+  y leer datos es estado 1 (como reproduciendo), con
+  CDCSTOP volviendo a pausa (5). El handler CDC de Night
+  Trap enmascara `$10FF` y exige 1; antes leia `$0500`,
+  nunca transferia sectores y el FMV quedaba negro con
+  audio e interfaz vivos. Compatible con Lunar/Snatcher
+  (5 en pausa, 1 sonando), Earthworm Jim (0 tras
+  ROMPAUSEON), Batman y Keio.
+- **Composicion 32X retenida**: se compone al final de las
+  lineas activas, antes de VBlank, y el fotograma queda
+  retenido para la salida; un BLAN en VBlank ya no borra
+  el FMV antes de presentarlo.
+- **Verificado**: Surgical titulo/FMV/gameplay con input y
+  audio; Popful Mail titulo/gameplay/menus/audio y guardar/continuar
+  en proceso nuevo (ranura 1 ELF WOODS persiste en el
+  backup `.brm`, sin parche por titulo); Night
+  Trap disco 1 intro/creditos FMV y gameplay con ventana
+  FMV, plano, reloj, cambio de habitacion con el mando y
+  audio; disco 2 arrancado directo pide `Insert CD #1 and
+  press START`. Limites honestos: pulsar Start con el
+  disco equivocado aun puede caer a negro, el cambio
+  CD1->CD2 de Night Trap no se ha alcanzado en harness, y
+  los juegos no estan verificados de principio a fin.
+  Bateria Mega-CD integrada 28/28 exit 0, regresiones Mega
+  Drive 9/9 exactas, SMS/Game Gear/FM y nueve 32X con
+  imagen y audio. Los estados guardados de versiones
+  anteriores pueden ser incompatibles por el cambio de
+  nucleo.
+
+## Novedades de la 1.59
+
+Silpheed y Fahrenheit (Europa) arrancaban en negro. No era
+región ni 32X: Fahrenheit Europe es Mega-CD plano (el disco
+32X fue solo norteamericano). El patrón común es el contrato
+de interrupciones de la BIOS que la HLE no sintetizaba entero:
+quién habilita INT5, a dónde encadena un handler, qué confirma
+CDCACK, cómo termina un handler parcheado y la visibilidad del
+handshake DMNA/RET. Los arreglos son semántica general, sin
+mirar el nombre del juego. Lunar Eternal Blue Japón, disco
+completo, ya funcionaba en 1.58 y queda verificado.
+
+![Silpheed: gameplay fase 1](md2win_1.59_silpheed_gameplay.png)
+![Fahrenheit: gameplay FMV](md2win_1.59_fahrenheit_gameplay.png)
+![Lunar Eternal Blue Japón: continuar](md2win_1.59_lunar_japon.png)
+
+- **Fahrenheit**: ROMREAD/ROMREADN habilita IEN5 como la BIOS
+  real; el destino por defecto de INT5 es un stub RTE (el
+  juego encadena al handler anterior); CDCACK solo libera el
+  frame ya transferido (orden CDCREAD→CDCACK→CDCTRN del
+  streaming FMV). Intro, título START/OPTIONS y gameplay FMV
+  con HUD verificados con input real, WAV RMS 3147.
+- **Silpheed**: reentrar en la entrada de un IRQ parcheado
+  activo es su epílogo (RTE), no un redisparo; latch de
+  visibilidad DMNA/RET en 2M para handshakes que comprueban
+  dos veces. Apertura, título, menú y fase 1 con score,
+  enemigos y Game Over verificados, WAV RMS 2389.
+- **Lunar Japón**: título, nueva partida, apertura, Dragon
+  Ruins, guardado interno, continuar en proceso nuevo y copia
+  a cartucho RAM verificados en 1.58 sin cambios; disco
+  completo (195089 sectores de datos) frente al ISO USA
+  truncado. Juego completo no verificado.
+- **Verificación**: batería Mega-CD integrada 23/23 exit 0
+  (los 20 de 1.58 más Fahrenheit, Silpheed y Lunar Japón),
+  capturas inspeccionadas y WAV. Límites: latch DMNA/RET es
+  compensación de granularidad deducida, no hecho hardware;
+  CDCSTOP no limpia IEN5; Silpheed probado fase 1 y
+  Fahrenheit intro/título/gameplay; HLE sigue parcial y falta
+  veredicto Windows/iPhone de Efren.
+
+## Novedades de la 1.58
+
+Se cierran los límites seguros que quedaban de la 1.57: la
+cutscene de Keio ya no sale magenta, hay cartucho RAM
+Mega-CD y los estados registran el disco insertado.
+
+![Keio Flying Squadron: cutscene con paleta natural](md2win_1.58_keio_cutscene.png)
+![Shining Force CD: panel CARTRIDGE del cartucho RAM](md2win_1.58_cartucho_ram.png)
+![Supreme Warrior: estado restaurado tras cambio de disco](md2win_1.58_estado_disco.png)
+
+- **Keio cutscene con paleta natural ($2E8/$308)**: la causa
+  no era fade a medias: CRAM conservaba la paleta del menú
+  durante toda la cutscene. El módulo escribe la paleta de
+  escena en el buffer `FFFB80`, pone `FFFE29` bit0 y llama
+  `$308`; nadie en el juego lee ese bit, lo procesa la BIOS
+  en el VINT con `$2E8`, que era retorno seguro. Ahora `$2E8`
+  sube los 64 colores a CRAM preservando el puerto VDP del
+  hilo interrumpido (sin eso las teselas caían en CRAM) y
+  `$308` espera VSync real. Villano de sombrero morado,
+  protagonista rubia con piel natural, bosque teal y
+  transiciones negras verificados en secuencia sin saltar
+  la cutscene; WAV idéntico a la base magenta.
+- **Cartucho RAM Mega-CD de 128 KiB**: el cartucho oficial
+  de 1 Mbit, siempre insertado y formateado si virgen
+  (2045 bloques libres; la interna sigue con 125). Selección
+  como en hardware: BURAM del sub = interna, MBURAM del
+  principal = cartucho, con mapa directo $400001–$43FFFF.
+  Mismo formato Sega `.brm`: exportar/importar cartucho en
+  escritorio (menú Juego) y web (botón «💾 Cartucho RAM»),
+  persistencia global compartida como el cartucho físico
+  (`cache/saves/megacd_ramcart.brm` / IndexedDB), e importar
+  un `.brm` mayor de 8 KiB por la vía existente lo enruta al
+  cartucho. Shining lista el panel CARTRIDGE con COPY DATA
+  y continúa solo desde cartucho (el propio juego ejercita
+  READ/DEL/WRITE protegido/VERIFY en el cartucho); Lunar
+  escribe sus slots en el cartucho al estar presente; Sonic
+  sin cambios. Límite: sin interruptor para quitarlo, y
+  COPY DATA por pad y guardar en campamento al cartucho no
+  están probados con juego.
+- **Estados que registran el disco insertado**: cada estado
+  Mega-CD guarda la identidad del disco dentro (nombre,
+  tamaño y huella de sector 0 + pistas + sectores de
+  muestra; renombrar o convertir el formato no lo cambia).
+  Cargar con el mismo disco es directo; con otro disco avisa
+  con ambos nombres y pide el disco correcto, validándolo
+  antes de tocar la unidad: cancelar o elegir otro no cambia
+  el disco ni carga nada. Los estados antiguos sin disco
+  registrado avisan antes de cargar sobre el disco insertado
+  y el guardado automático cruzado ya no carga a ciegas.
+  Probado Supreme disco 1↔2 en GUI de escritorio y web
+  Chromium, con controles Sonic/Final Fight sin diálogo.
+- **Verificación integrada**: autoprueba OK, Mega Drive 9/9
+  exactas, SMS/GG Sonic, Phantasy Star Japan FM y los nueve
+  32X con imagen y audio, batería Mega-CD completa 20/20
+  (Sonic opening/Palmtree/especial, Final Fight JP/EU,
+  Shining batalla/continuar, Earthworm Jim, Supreme swap
+  1→2, Road QTE, SoulStar, Batman, Lunar, Snatcher sin
+  salto, Keio largo/control/cutscene) con capturas
+  inspeccionadas y WAV. Web Chromium: CHD por rangos, swap,
+  backup, cartucho, estados con disco 18/18 y rotación
+  83/83. Rendimiento solo en máquina compartida; falta el
+  veredicto en el Windows y el iPhone de Efren. Los estados
+  Mega-CD anteriores a 1.58 se rechazan por tamaño.
+
+## Novedades de la 1.57
+
+Se cierran los tres frentes que quedaban de la batería final:
+Snatcher sin saltar la narración, Keio Flying Squadron jugable
+y la fase especial de Sonic CD.
+
+![Snatcher: narración sin salto](md2win_1.57_snatcher_narracion.png)
+![Keio Flying Squadron: gameplay](md2win_1.57_keio_gameplay.png)
+![Keio Flying Squadron: atractivo con fondo](md2win_1.57_keio_atractivo.png)
+![Sonic CD: fase especial](md2win_1.57_sonic_especial.png)
+
+- **Snatcher sin salto (HINT latcheado)**: la causa no era
+  HLE/CDC, sino el modelo de interrupciones del VDP: el
+  pending de HINT no se latcheaba con IE1=0. En hardware el
+  pending se pone al desbordar el contador aunque IE1=0, solo
+  lo limpia INTACK e IE1 solo compuerta IRQ4. Sin ese pending
+  la dedicatoria dejaba el display apagado y todas las escenas
+  cargaban en negro. Ahora la narración completa se ve, se
+  llega a Junker HQ y las voces PCM de TALK están verificadas
+  (canales PCM 0-3, voz RMS 1823,5 frente a música ~937).
+  El pending de VINT se deja como estaba a propósito:
+  preservarlo dejaba Fatal Rewind en blanco con el timing
+  actual (verificado idéntico a la base con este fix acotado).
+- **Keio Flying Squadron jugable**: rutinas bajas de la BIOS
+  principal no sintetizadas ($298 pads, $2B0 tabla VDP con
+  sombras, $2D0/$2D4 DMA, $2D8/$2DC display on/off, $2E4
+  paleta) hacían que la película saliera negra y el título
+  parcial; y el fondo del atractivo se perdía porque el
+  CD-DA instantáneo hacía durar el aviso ANME solo 2828
+  relojes. Se añade seek CD-DA genérico por distancia
+  (estado 2, base ~37 ms + distancia, máx. ~0,62 s; una base
+  mayor rompía la entrada a la fase especial de Sonic CD en
+  la batería integrada y se ajustó con esa evidencia).
+  Película con imagen, título completo, atractivo con fondo,
+  Start, movimiento, disparo, score, Game Over/Continue y
+  recarga de fase verificados con input real. Límite: la
+  cutscene tras Start Game sale con paleta muy magenta/rosa
+  sin probar correcta; varias rutinas bajas son deducidas de
+  los llamadores, no de manual.
+- **Sonic CD fase especial (ASIC Vdot/GRON)**: el stamp se
+  calculaba, pero el sub-CPU esperaba a que Vdot llegara a 0
+  y nuestro ASIC nunca lo decrementaba ni ponía GRON. Ahora
+  la conversión tiene la duración documentada en relojes
+  sub-CPU, Vdot decrementa a 0, GRON indica ocupado y la
+  INT1 llega al completar. Fase especial visible y
+  controlable (giro, salto en bola, tiempo, vuelta al
+  título); opening y Palmtree sin regresión. Límite: stamp
+  síncrono y sin contención Word RAM con GRON=1; probado el
+  stage 1 por sound test hasta fin por tiempo, no destruyendo
+  los 6 UFO ni otros stages.
+- **Verificación integrada**: autoprueba OK, Mega Drive 9/9
+  exactas, SMS/GG Sonic, Phantasy Star Japan FM y los nueve
+  32X con imagen y audio, y batería Mega-CD completa
+  (Sonic opening/Palmtree/especial, Final Fight JP/EU,
+  Shining batalla/continuar, Earthworm Jim, Supreme swap
+  1→2, Road QTE, SoulStar, Batman, Lunar, Snatcher sin
+  salto, Keio largo y control) con capturas inspeccionadas
+  y WAV. Web Chromium: CHD por rangos, swap, rotación y
+  backup (ver checkpoint 1.57). Rendimiento medido solo en
+  máquina compartida; falta el veredicto en el Windows y el
+  iPhone de Efren.
+
+## Novedades de la 1.56
+
+La batería final Mega-CD queda integrada: SoulStar, Batman Returns
+y Lunar Eternal Blue jugables en harness, Snatcher jugable con
+salto de narración y Keio con el streaming CDC cerrado pero sin
+cerrar el juego (ver límites, dicho claro).
+
+- **ASIC gráfico unificado (SoulStar + Batman Returns)**: la
+  interpretación real de `$FF8058` es bit2 SMS (mapa 4096), bit1
+  STS (sello 32×32), bit0 RPT (repetir mapa); sellos 16×16 o
+  32×32 en celdas VDP por columnas, sello 0 transparente, entrada
+  de mapa con flip horizontal y rotación, offset de línea/dot
+  `$60`, prioridad PM underwrite/overwrite y traza X/Y con signo
+  (SoulStar arranca en negativo; sin signo su plano principal
+  salía recortado). Verificado: SoulStar gameplay limpio con
+  enemigos escalados y lunas completas, Batman conducción con
+  carretera texturizada en perspectiva y Batmobile sin caja negra.
+- **Word RAM fiel al manual**: dos bancos físicos de 128 KiB,
+  vista 2M entrelazada por palabra, bancos 1M/1M según RET,
+  vista dot del sub (un píxel por byte con prioridad PM) y vista
+  cell del principal (columnas de celdas 32/16/8/4/4), registro
+  de modo con máscara por lado y DMA CDC al banco correcto.
+  Probado con test unitario completo y regresiones de batería.
+  Ojo: el contenido de Word RAM se reinterpreta, así que los
+  estados Mega-CD anteriores quedan incompatibles (el programa
+  los rechaza por tamaño, no los carga corruptos).
+- **Backup RAM compatible Sega (`.brm`)**: la imagen interna de
+  8 KiB ya es el formato real (directorio, bloques normales y
+  protegidos con ECC Reed-Solomon + CRC), no el formato propio
+  MCD1. El `.sav` automático pasa a ser un `.brm` compatible con
+  otros emuladores y los `.sav` MCD1 anteriores se convierten
+  solos al arrancar o importar (Shining, Sonic y Lunar probados
+  con payload idéntico y parser independiente). Nuevo en
+  escritorio **Juego > Exportar/Importar backup RAM Mega-CD** y
+  en web botones **💾 Backup RAM** / **📥 Importar backup**:
+  acepta `.brm` Sega de 8 KiB, `.brm` de cartucho RAM si cabe en
+  la interna y `.sav` MCD1 anterior; lo no reconocido se rechaza
+  sin tocar la partida. Importar exige reiniciar el juego para
+  que relea el directorio. Sin cartucho RAM emulado: solo se
+  importa si cabe en la interna.
+- **Lunar Eternal Blue (USA) jugable**: CDBSTAT byte0 con el
+  estado que el juego espera en pausa (5 parado/pausado, 1
+  sonando, 0 tras ROMPAUSEON con música: Earthworm Jim lo
+  exigía y quedó verificado sin regresión), CDC host data
+  destino sub-CPU (DD=3) de 2052 bytes y backup Sega. Título,
+  slots, gameplay en Dragon Ruins y continuar desde backup
+  convertido verificados en la batería integrada; el guardado
+  en backup interna se verificó en la ruta larga aislada (en la
+  integrada el menú de guardado se alcanzó y el propio juego
+  pidió más MAG EXP para guardar). Su ISO de prueba está
+  truncado (declara más sectores de los presentes; probablemente
+  faltan voces PCM tardías): no se afirma disco completo.
+- **Snatcher: título, intro y gameplay con salto**: mismo
+  CDBSTAT, tiempo relativo de pista CDBSTAT sin el +150 (los
+  cues de la narración CD-DA sincronizan) y CDC host DD=3.
+  Saltando la narración se llega a Junker Headquarters y al menú
+  ENTER/INVESTIGATE. **Sin salto sigue en negro tras la
+  narración** (la escena carga en VRAM pero se pierde el
+  encendido de display): no se afirma juego completo y las
+  voces PCM no están verificadas.
+- **Keio Flying Squadron: streaming CDC cerrado, juego no
+  cerrado**: la longitud host correcta es 2052 bytes (con 2340
+  el drenaje pisaba el frame esperado y el streaming quedaba en
+  un sector). Ahora consume sectores consecutivos con audio PCM
+  correcto, pero la película de apertura sale sin imagen, la
+  escena de título sale corrupta (mitad superior negra) y el
+  atractivo no sube el fondo (planos VRAM a cero) ni Start
+  inicia partida en la ventana probada. Queda como frente
+  abierto DMA/ASIC/Word RAM, no como jugable.
+- **Sonic CD fase especial**: accesible por sound test, pero al
+  confirmar queda en pantalla blanca con la pista CD-DA sonando,
+  igual que en la 1.55: límite HLE preexistente, no probada.
+- Verificado en la integración: autoprueba OK, regresiones Mega
+  Drive 9/9 exactas, SMS/Game Gear/Phantasy FM y los nueve 32X
+  con imagen y audio, batería Mega-CD completa (Sonic opening+
+  Palmtree+special, Final Fight JP/EU, Shining batalla y
+  continuar con backup convertido, Earthworm Jim, Supreme 1→2,
+  Road QTE, SoulStar, Batman, Lunar continuar/menú de guardado,
+  Snatcher
+  con salto, Keio alcance real) con capturas inspeccionadas, y
+  web Chromium CHD por rangos/swap/rotación/multitouch e
+  import/export de backup sin errores de página. Los
+  ms/fotograma de la máquina compartida no son veredicto de fps:
+  falta la prueba de Efren en su Windows y su iPhone.
+
+## Novedades de la 1.55
+
+- **Cambio de disco Mega-CD en caliente** en escritorio y web:
+  **Juego > Cambiar disco Mega-CD…** / botón **Cambiar disco**,
+  habilitado solo en juego Mega-CD/Mega-CD 32X, sin reiniciar y
+  conservando estado, backup RAM e identidad del juego en la
+  biblioteca. Verificado con Supreme Warrior: pantalla
+  «PLEASE INSERT DISK 2», cambio 1→2 y gameplay FMV del disco 2
+  con HUD (núcleo y web Chromium).
+- **Shining Force CD: batalla controlable y continuar.** La
+  BURAM HLE leía los bloques en el desplazamiento equivocado y
+  truncaba la partida a 64 B; ahora respeta nombre+flag+bloques
+  (bloques protegidos de 32 B), BRMSERCH/BRMREAD/BRMVERIFY/
+  BRMDIR/BRMINIT corregidos y la BURAM principal sin cartucho ya
+  no comparte almacén con la interna. Verificado: partida creada,
+  batalla con movimiento en cuatro direcciones, menú STAY y
+  cancelación, y continuar desde backup en proceso nuevo
+  (INNERBACKUP, backup idéntico tras continuar). Los backups
+  viejos truncados no se recuperan.
+- **Road Avenger (USA) jugable**: barrera DMNA/RET en Word RAM
+  1M/1M corregida (el hardware completa el intercambio y limpia
+  DMNA) y handlers trap14/trap15 instalados por el juego ya no
+  los intercepta el HLE. Intro FMV completa, título, menú y QTE
+  con tres éxitos de dirección (marcador 0→400→700→900),
+  explosión/continue al fallar y audio fuerte sin clipping.
+- **CHD web por rangos**: el `.chd` ya no vive completo en un
+  ArrayBuffer; se lee por rangos del fichero con caché cruda
+  LRU ≤8 MiB, prefetch y contrato WOULD_BLOCK en el núcleo (el
+  CDC/CD-DA espera el seek en vez de cancelar). Heap JS en
+  Chromium con Sonic CD Europa: ~332 MB (1.54) → ~18 MB en
+  gameplay, 40 sectores idénticos a la 1.54, cambio de disco por
+  rangos y fallback a memoria si el navegador/WASM no soporta
+  la vía. En escritorio el proveedor nunca devuelve WOULD_BLOCK:
+  sin cambio de comportamiento.
+- **Rotación de pantalla web**: botón **⟳ Girar** que entra en
+  pantalla completa (vista ampliada en iPhone Safari) girando
+  todo el escenario 0°/90°/180°/270° sin deformar, pad táctil y
+  multitouch correctos tras girar, giro persistente y puntero
+  de ratón/pistolas deshaciendo el giro. 83/83 comprobaciones
+  en Chromium móvil; iPhone real pendiente.
+- Verificado en la integración: autoprueba OK, regresiones Mega
+  Drive 9/9 exactas, SMS/Game Gear/Phantasy FM y los nueve 32X
+  con imagen y audio, batería Mega-CD completa (Sonic opening+
+  Palmtree, Final Fight JP/EU, Shining batalla/continuar,
+  Earthworm Jim, Supreme 1→2, Road QTE) con capturas
+  inspeccionadas, y web Chromium CHD por rangos/swap/rotación/
+  multitouch sin errores de página. Los ms/fotograma de la
+  máquina compartida no son veredicto de fps: falta la prueba de
+  Efren en su Windows y su iPhone.
+- Límites: estados Mega-CD anteriores pueden ser incompatibles;
+  backup RAM formato propio `MCD1`; HLE parcial, otros juegos
+  pueden fallar (ver «Límites honestos»).
+
+## Novedades de la 1.54
+
+- **Final Fight CD (Japón y Europa), Shining Force CD (USA) y
+  Earthworm Jim Special Edition (Europa) jugables** en la BIOS HLE:
+  tabla baja BIOS principal `$340-$368` (comm, INT2, security,
+  handler VBlank), INT2 habilitado al volver SP init, tabla de
+  vectores RAM/trap, BURAM de CPU principal, bit7 CDC de fin de
+  transferencia, frame CDC consumido liberable sin CDCACK, banco
+  Word RAM 1M y USERCALL2 guardando registros.
+- **Supreme Warrior (Europa, Disco 1) combinado Mega-CD+32X**:
+  sistema «Mega-CD 32X» en biblioteca/filtro/etiqueta; el firmware
+  SH-2 arranca por la señal `_CD_` con cabecera+programa en el
+  framebuffer, sin cartucho. Disco 2 y cambio de disco fuera.
+- **DMA VDP desde Word RAM con una palabra de retardo**, como el
+  cartucho SVP: sin él Final Fight salía con tiles espejados y
+  Earthworm Jim/Supreme con planos garabateados.
+- **Botones web**: multitouch real por dedo (diagonales y
+  dirección+A/B/C/Start a la vez), sin diálogo de copiar ni zoom al
+  mantener, botones más grandes con feedback, y pantalla completa
+  con fallback de vista ampliada en iPhone Safari (Safari no permite
+  pantalla completa real de página; confirmación en iPhone pendiente).
+- Verificado: los cinco discos con título/gameplay/audio, Sonic CD
+  opening+Palmtree, regresiones Mega Drive 9/9, SMS/Game Gear/FM,
+  nueve juegos 32X, autoprueba y web Chromium con CHD.
+- Límites: estados Mega-CD anteriores incompatibles (estado CDC
+  nuevo); backup RAM formato propio `MCD1`; vistas Word RAM
+  cell/dot aproximadas; HLE parcial, otros juegos pueden fallar.
+
+## Novedades de la 1.53
+
+**Opening FMV de Sonic CD arreglado** (elección de Efren el
+2026-12-16). Esperar en el título ya no deja el marco con el
+interior negro y en silencio: la animación de apertura se ve,
+avanza con su música PCM y al terminar vuelve al título y a la
+demo attract; Start durante el opening sale al título, como en el
+juego real. Tres causas raíz, todas en `megacd.c`:
+
+- **Vídeo negro**: la rutina baja de BIOS principal `$2D4` (DMA
+  VDP) que usa OPEN_M no ponía el bit DMA del comando VDP. Sin ese
+  bit, el comando solo fijaba la dirección y no transfería ningún
+  tile: el marco (escrito por CPU) se veía y el interior quedaba a
+  cero en VRAM. El streaming, la Word RAM y la cola DMA del juego
+  ya funcionaban; faltaba ese bit en la HLE.
+- **Silencio**: los sectores CDC se entregaban al instante, así que
+  CDCSTAT siempre decía «dato listo» y la librería de streaming del
+  SP nunca cedía el sub-CPU en su handler INT2; OPEN_S no llegaba a
+  copiar el audio PCM a la RF5C164. Ahora los sectores llegan a
+  75/s (1x, como el hardware), la librería cede entre sectores y
+  OPEN_S copia. Efecto lateral realista: las cargas Mega-CD tardan
+  lo que tarda el disco (pantallas de carga como en consola).
+- **Nivel PCM**: la ganancia de salida PCM era ×2 (pico ~260, casi
+  inaudible frente al CD-DA); ahora ×64, a nivel comparable al
+  CD-DA (opening RMS ~1400, pico ~8300 en escritorio).
+
+Verificación: secuencia de capturas del opening en varios tiempos
+(escritorio CHD y cue/bin, y web Chromium con CHD, sin errores de
+página, audio web RMS ~1498); opening completo hasta volver a
+título/demo; Start sale al título; NEW GAME → Palmtree Panic sigue
+jugable (16 anillos en la prueba); título/menú y CD-DA intactos;
+regresiones Mega Drive 9/9 exactas; autoprueba OK; sintaxis JS OK.
+Los estados guardados Mega-CD de versiones anteriores pueden ser
+incompatibles (el estado creció con el temporizador CDC).
+
+## Novedades de la 1.52
+
+**CHD en web** (pregunta de Efren el 2026-12-16: «CHD en web no
+soportado? Se puede solucionar?» — sí):
+
+- Lector CHD v5 en JavaScript puro dentro del HTML: mapa Huffman/RLE,
+  codecs `cdlz` (LZMA1 propio), `cdzl` (deflate) y `cdfl` (FLAC
+  propio para CD-DA), sin CHD padre, mismo alcance que escritorio.
+  Los hunks se decodifican bajo demanda con caché LRU de 32 hunks;
+  no se expande el `.bin` (~580 MB en Sonic CD).
+- Probado en Chromium headless con el CHD real de Sonic CD (Europa,
+  338 MB): título PRESS START, menú NEW GAME y gameplay en
+  Palmtree Panic (Sonic corriendo, anillos, tiempo avanzando) con
+  entrada por teclado; ~11 ms/fotograma PAL en la máquina de
+  pruebas (presupuesto 20 ms) y heap JS ~347 MB tras cargar.
+  Sectores CHD en JS idénticos a los del lector de escritorio en
+  17 LBAs repartidos por datos y audio.
+- Arreglado de paso un fallo del `.cue` web de la 1.51: INDEX/PREGAP
+  no se parseaban por precedencia de operadores y todo `.cue` daba
+  «no tiene INDEX 01». Ahora `.cue`+`.bin` carga y llega al título.
+- Límite honesto: el `.chd` completo vive en memoria; en iPhone
+  Safari un CHD grande puede agotar la memoria. Sin confirmar aún
+  en el iPhone de Efren.
+- Regresiones: Mega Drive 9/9 exactas y autoprueba OK (ver
+  checkpoint de la versión para SMS/Game Gear/32X).
+
+## Novedades de la 1.51
+
+Mega-CD / Sega-CD con **BIOS HLE** (decisión de Efren: intentar HLE,
+sin pedir ni incluir BIOS real), implementación propia desde
+documentación pública de hardware y el comportamiento observado del
+IP/SP de Sonic CD:
+
+- **Núcleo Mega-CD** (`megacd.c`): sub-CPU 68000, PRG/Word RAM con
+  propiedad DMNA/RET y modos 2M/1M, gate array completo (comm,
+  flags, CDC, CDD, fader, stopwatch, timer, máscara IRQ), CDC con
+  destinos CPU/PCM/PRG/Word, CD-DA con pregaps y fader, PCM
+  RF5C164, ASIC de fuente y de sellos con INT1 retardada, backup
+  RAM 8 KiB con API BURAM (formato propio MCD1; RAM virgen se
+  presenta formateada para no exigir la pantalla de opciones de la
+  BIOS real) y rutinas bajas de BIOS principal observadas.
+  Causa raíz del último bloqueo: CDCTRN transfiere 2048 bytes
+  útiles Mode1; con 2336, R11A.MMD (256 KiB exactos) envolvía sobre
+  su cabecera MMD y el cargador principal volvía sin entrar al juego.
+- **Sonic CD (Europa) jugable probado**: título y menú NEW GAME con
+  Start, Right cambia a D.A. GARDEN, confirmar entra en Palmtree
+  Panic Zone 1; con Right/salto llega a 16 anillos a los 0'48"23.
+  CD-DA pista 26 en el título y pista 3 en Palmtree; WAV de
+  84,5 s con RMS 2188 y pico 14934. Rendimiento en harness
+  cue/bin ~6,8 ms/fotograma PAL (presupuesto 20 ms) y en web
+  WebAssembly ~12,6 ms/fotograma en la máquina de pruebas.
+- **Escritorio**: `.cue`+`.bin` (varios ficheros, pregaps en fichero
+  o PREGAP, Mode1/Mode2/AUDIO), `.iso` y `.chd` v5 con lector
+  propio (mapa Huffman/RLE, cdlz/cdzl y cdfl con decodificador FLAC
+  propio; 95 sectores comparados cue contra CHD sin diferencias
+  útiles). Biblioteca con sistema Mega-CD, filtro, etiqueta
+  `MEGA-CD`, carátula por ejecución, estados y `.sav` de backup RAM.
+- **Web**: mismo núcleo con Mega-CD; `.cue`+`.bin` e `.iso` en
+  memoria con proveedor de sectores JS→WASM, filtro/etiqueta
+  Mega-CD y backup RAM en IndexedDB. CHD web no soportado (aviso
+  claro): el lector completo está en escritorio.
+- Regresiones: Mega Drive 9/9 exactas; Sonic SMS/Game Gear y
+  Phantasy Star (Japan) con imagen y audio; nueve juegos 32X con
+  imagen/audio entre 10,2 y 17,4 ms/fotograma en máquina compartida
+  cargada; autoprueba OK; GUI real (Xvfb) abre el CHD, lo lista en
+  biblioteca como Mega-CD PAL 1993 y guarda/carga estado.
+
+## Novedades de la 1.50
+
+Reparación de todo lo pendiente que era reparable sin inventar
+hardware ni copiar código de otros emuladores:
+
+- **FM YM2413 Master System con sonido.** Nueve canales, instrumento
+  de usuario, modo ritmo y envolventes según el manual de aplicación
+  de Yamaha. La causa de que no sonara nada era doble: el puerto
+  `$F1` se descartaba y la detección exigía región japonesa en
+  cabecera y el bit 2 de `$3E`, que Phantasy Star (Japan) no cumple
+  (declara región de exportación): ahora la unidad FM se modela como
+  instalada y los juegos la detectan sondeando `$F2`, como en
+  hardware. Verificado con Phantasy Star (Japan): antes solo PSG
+  (RMS 997, pico 7403), después música FM (RMS 953, pico 6703, notas
+  nuevas en el espectro) con la misma captura de pantalla. El audio
+  SMS/GG además se genera por instrucción, no por línea entera.
+
+![Phantasy Star (Japan) con FM](md2win_1.50_phantasy_fm.png)
+
+- **Efectos mid-line SMS/Game Gear.** Render por segmentos: una
+  escritura al VDP a mitad de línea pinta antes el tramo ya barrido,
+  así que paleta, scroll X y máscara parten la línea en el píxel
+  aproximado; las escrituras en HBlank aplican a la línea siguiente
+  entera, como en hardware. Sonic SMS y Game Gear dan capturas
+  idénticas a la 1.49.
+- **Base de datos de ROMs por título.** EEPROM: Greatest Heavyweights
+  y Sports Talk Baseball (Sega), Bill Walsh y Madden 93 (EA), NFL
+  Quarterback Club / '96 y Frank Thomas (Acclaim, con su página de
+  8 bytes; College Slam también), tamaños reales Codemasters
+  (MM2/Military 24C08 de 1 KB, MM96 24C16, Brian Lara/Shane Warne
+  24C64 modo 3), Rockman Mega World japonés con SRAM ya no se
+  confunde con la EEPROM de Wily Wars, y Acclaim por defecto también
+  con inicio `$200000`. Región: los J-Cart europeos (Micro Machines
+  2/96/Military, Pete Sampras, Brian Lara, Shane Warne, Super
+  Skidmarks) arrancan PAL aunque la cabecera diga JUE; el override
+  manual sigue mandando. Mando: los juegos que exigen mando de
+  3 botones (Forgotten Worlds, Golden Axe II, Ms. Pac-Man, etc.)
+  lo reciben automáticamente si no hay ajuste propio del juego.
+
+![Micro Machines 2 en PAL con J-Cart](md2win_1.50_mm2_pal.png)
+
+- **Caché SH-2 32X, coherencia y decodificación.** CCR con semántica
+  del SH7604 (CP se autoclear, reservado a 0, palabra con el byte
+  alto), array de datos espejado en toda la partición 110, array de
+  direcciones sin líneas válidas y guarda de partición: los alias
+  011/110/111 ya no golpean SDRAM/ROM/framebuffer. Los nueve juegos
+  siguen entre 9,6 y 14,2 ms/fotograma en la máquina de pruebas.
+- **Paridad web.** Multitap (automático según el juego / Team Player
+  / EA 4-Way) con jugadores 3/4 por gamepad Bluetooth/USB, teclado
+  o pad táctil asignable a cualquier jugador (con seguimiento por
+  dedo: soltar un dedo ya no apaga el botón de otro); Mega Mouse,
+  Menacer y Justifier por puerto apuntando sobre la pantalla;
+  trucos Game Genie / Pro Action Replay guardados por juego; visor
+  de memoria y CPU; selector de mando 3/6 botones con automático
+  desde la base de datos.
+- **Shader CRT de escritorio más rápido.** La etapa de pantalla
+  (curvatura + rejilla + scanlines + viñeta) pasa de 36 bandas
+  Pillow + multiply a una sola pasada C con las mismas fórmulas:
+  ~8,4 → ~6,3 ms a 960×672 en la máquina de pruebas, diferencia
+  media de 1,1/255 por canal frente a la ruta anterior. El bloom
+  fusiona umbral y escala en una LUT. Arriba la ruta anterior,
+  abajo la nueva:
+
+![Shader CRT antes y después](md2win_1.50_crt.png)
+
+- **Coloco DX**: aviso claro cuando falta el OTP en el `.sav`
+  (ver límites). **B.O.B.**: regresión visual sin franjas.
+
+![B.O.B. en la 1.50](md2win_1.50_bob.png)
+
+- Regresiones Mega Drive 9/9 exactas, Sonic SMS/Game Gear con
+  capturas idénticas a la 1.49, nueve juegos 32X por debajo de
+  16,7 ms/fotograma y autoprueba OK. Los estados guardados de SMS
+  de versiones anteriores se rechazan (el estado creció con el FM).
+
+## Novedades de la 1.49
+
+Optimización 32X: de unos 30 fps a objetivo 60 fps. Ejecución SH-2
+por lotes con sincronización en cada interacción observable, salto de
+bucles de espera, rutas rápidas de bus y núcleo compilado con `-O3`.
+Los nueve juegos probados bajan de 19–24 ms a 9,5–14,6 ms por
+fotograma; gráficos idénticos por hash en Star Wars y Chaotix, audio
+al mismo nivel con fase PWM ligeramente distinta.
+
+## Historial de versiones
+
+### 1.69 — DMA DREQ-PWM con ritmo, tiempo de firmware y SCI cruzado
+
+Motocross jugable en harness (el HLE arrancaba el SH de usuario
+antes de que el 68K acabara su init y su FM=1 era borrado; ahora
+hay tiempo de firmware tras RES con M_OK/S_OK al final), Doom
+Resurrection a título y menú New Game (DMA DREQ-PWM limitado al
+espacio libre del FIFO PWM L/R/mono; menú congelado sin entrar
+en partida, no jugable declarado) y SCI cruzado master↔slave
+(X-Men despierta al slave y cae en debug por TRAPA #65 a vector
+vacío; quirk por ROM no integrado sin aprobación de Efren).
+Soulstar X cerrado racy/roto en hardware sin warmup, paneles ISS
+sin corrupción de núcleo probada, After/FIFA sin causa ni
+parche. Estados 32X de ≤1.68 rechazados (payload SCI+firmware).
+
+### 1.68 — Caché SH-2 real y Team Player (ISS Start)
+
+Caché SH7604 real siempre activa (4 KB, 4 vías, write-through,
+CCR/purga/arrays, limpia en arranque/reset, en save states;
+estados 32X ≤1.67 rechazados) sin regresión en la batería de
+nueve con input y sin input; Soulstar sigue sin desbloquear y
+el LRU exacto/arbitraje/prefetch quedaron fuera sin batería
+completa. Team Player: habilitar TR con TH=0/TR=0 arranca el
+paquete alineado (causa probada del desplazamiento de 2
+nibbles en ISS Deluxe; Start aceptado e idéntico a sin
+multitap, Gauntlet/RBI idénticos; menú/partido con TP y
+banderas sin cerrar). Spider-Man no estaba atascado: Start
+tardío a ciudad/menú/gameplay. Doom Resurrection, After
+Burner, Motocross, X-Men, FIFA 96 y Soulstar X siguen sin
+desbloquear, sin parches por juego. Regresiones completas y
+verificador en Novedades.
+
+### 1.67 — Residuales MD/SMS/GG: Skidmarks, Sports Pad, gafas 3D, link loopback
+
+Plano inválido >4096 celdas envuelto (registro de Super
+Skidmarks limpio, parche general con sintético y controles
+idénticos); Gauntlet 4 y Winter Challenge cerrados sin parche
+(transición de attract y divergencia de escena, no fallos);
+ISS Deluxe sin causa probada y Start muerto con Team Player
+(límite honesto). Sports Pad como trackball de ratón/toque en
+los 3 juegos oficiales y gafas 3D en anaglifo/SBS reteniendo
+el fotograma por ojo, en escritorio y web, con
+signo/sensibilidad sin calibrar. Cable link GG solo en
+loopback local etiquetado y apagado por defecto (no es 2
+jugadores; diseño de dos instancias documentado). Guardar
+real + continue probados en EEPROM/Nomo (4/4 con control),
+16 estáticos SMS sin patrón y homebrew silenciosos que no
+deben sonar. 32X sin toggles sin probar: diagnóstico por
+título y desbloqueo en curso, no cerrado. Regresiones: MD
+9/9 exactos + muestra, SMS/GG idéntico a 1.66 en muestra,
+32X nueve idénticos, Mega-CD 28/28, GUI Xvfb y web Chromium
+móvil sin errores.
+
+### 1.66 — 32X fullset: barrido 38, detección $3C0, región, IO TH y DMAC
+
+Barrido 38: ok-render 28→33, negro 8→1, PAL automático 4→2,
+adaptador 35/38→38/38, hash/RMS idénticos a la 1.65 en 28/38.
+Detección por cabecera SH-2 `$3C0` saneada + sistema 32X explícito,
+con la detección real decidiendo región `-50`/SSF/SVP (Mega Drive
+plana renombrada `.32x` exacta); `-50` ya no fuerza PAL en 32X
+(MKII/Soulstar NTSC, Darxide/Shadow PAL); pull-up de TH y estado IO
+que deja el BIOS Mega-CD (`ctrl=$40` al cargar/reiniciar disco, por
+Silpheed/Popful/Road Avenger); SH-2 `pend_ret` PR solo con delay
+slot `bsr`/`jsr`/`bsrf` (World Series Baseball); DMAC CHCR
+TS/AR/DREQ por canal/DRCR (Sangokushi IV, WrestleMania); registros
+VDP 32X gateados por FM. WWF Raw, WSB, Sangokushi IV y WrestleMania
+salen del negro; FIFA título (menú corrupto), Spider-Man
+logo/copyright. Sintéticos 11/11 + 38/38 + 12/12. Regresiones
+MD/SMS/GG/32X/combinados/Mega-CD/GUI/web verificadas con la fase de
+audio de Earthworm Jim declarada. Límites: Doom Resurrection negro,
+After Burner blanco, Motocross estático, Soulstar/X-Men protos,
+FIFA menú, Spider-Man sin gameplay, NBA Jam negro a 1800 en
+dirigido, fps de Efren pendiente.
+
+### 1.65 — Mega Drive fullset: barrido 859, open bus, TL, región, HINT, Lock-On y .7z
+
+Barrido 859: ok-render 753→762 en resweep, negro 14→6, PAL automático 178→203. Open bus/BUSACK, Team Player TL latch, EUROPE/`-50` PAL y Japón, HINT +1 (Lemmings 2), EEPROM/J-Cart/SRAM, LCB/espejos VDP/ROM ventana baja/copier/V30/reset, estado con identidad (ruptura), EA ilegales con inmediato a An permisivo; regresiones S&K/Madden/Golden del resweep corregidas y muestra 49 sin ninguno peor. Lock-On con parche de 256 KB del usuario y Blue Sphere; `.7z` escritorio+web y `.rar` con error claro. Regresiones MD/SMS/GG/32X/combinados/Mega-CD/GUI/web verificadas con diferencias de fase declaradas. Límites: Winter RMS mitad, ISS banderas, Gauntlet ruta, Wonder Library, Mode 4 diferido.
+
+### 1.64 — Game Gear fullset: barrido 373, modo SMS, Codemasters, EEPROM
+
+Ver «Novedades de la 1.64». Barrido 373×2×1800: métrica de
+ok-render 316/negro 13/corrupto 10/estático 14+11/silencioso 9 a
+ok-render 327/negro 3/corrupto 10/estático 13+11/silencioso 9;
+final de ok-render 350 a **373/373** en el alcance del barrido
+(+23, regresiones de categoría 0, crash 0; ok-render no es jugable
+al 100 %). Registros VDP power-on oficiales, modo SMS en Game Gear
+(12, 256×192/224, Start = Pausa, sin FM, status persistente),
+Codemasters completo, EEPROM 93C46 128 bytes, Ernie 8K, Nomo 256
+bytes, quirk Shining [T-Eng] por sha, base de datos de 22 sha256
+exactos, backup por juego y estados v5. SMS rebarrido 333: final
+ok-render 315/estático 16/silencioso 2 idéntico a la 1.63, hash
+330/333. Regresiones Mega Drive 9/9, 32X 9+5 y combinados
+idénticos, Mega-CD 28/28 con PNG 410/410.
+
+### 1.63 — Master System fullset: barrido 333, Codemasters, FM auto, paddle/phaser
+
+Ver «Novedades de la 1.63». Barrido 333×2×1800: de ok-render
+282/negro 14/estático 20+7/corrupto 7/silencioso 3 a ok-render
+315/estático tardío 16/silencioso 2/negro 0/sin respuesta 0/
+corrupto 0, mejora 36, igual 297, empeora 0, crash 0/333.
+Post-BIOS SP/registro 10, firma Codemasters + selector, FM auto
+Japón/siempre/nunca, contador V, overshoot, LSB $BF, status sin
+render, fase IRQ/contador, phaser ±8 con `H=22+x/2`, paddle,
+región auto PAL, detección Game Gear/copier, sin `.sav` vacío,
+estados v4 que aceptan v3/v2. Regresiones Mega Drive 9/9, 32X
+9+5 y combinados con hash idéntico, Mega-CD 28/28 y PNG 378/378.
+
+### 1.62 — Muestra 32X ampliada: Doom, Metal Head, Tempo beta, MKII, NBA Jam T.E. y Corpse Killer
+
+Ver «Novedades de la 1.62». EEPROM/SRAM con RV, handshake COMM,
+pilas SH-2, PEN y cabecera de módulo por estructura; sintéticos
+8/8 + 0/4001, 10/10 y 9/9; nueve 32X con hash idéntico a la 1.61;
+batería Mega-CD 28/28. Tempo beta sin gameplay controlable
+demostrado; Corpse Killer se juega con el mando en el puerto 2.
+
+### 1.61 — Fase 32X: inventario de contrato y semántica SH-2/FRT
+
+Ver «Novedades de la 1.61». Sintéticos 103/103 + 76/76, nueve 32X
+con hash idéntico a la 1.60, batería Mega-CD 28/28.
+
+### 1.60 — Surgical / Popful / Night Trap / Ecco
+
+Ver «Novedades de la 1.60». Detección de combinado por volumen,
+rama en delay slot de retorno, CDC primer sector y CDBSTAT.
+
+### 1.58 — Keio cutscene, cartucho RAM, estados con disco
+
+Ver «Novedades de la 1.58».
+
+### 1.57 — Snatcher sin salto, Keio jugable, Sonic CD fase especial
+
+HINT latcheado, rutinas bajas BIOS y seek CD-DA, ASIC Vdot/GRON.
+
+### 1.56 — ASIC unificado, Word RAM fiel, backup Sega .brm, SoulStar/Batman/Lunar
+
+Ver «Novedades de la 1.56». Snatcher jugable con salto; Keio con
+streaming CDC cerrado pero juego sin cerrar, dicho claro.
+
+### 1.55 — Cambio de disco, Shining batalla/continuar, Road Avenger, CHD web por rangos y rotación
+
+Ver «Novedades de la 1.55».
+
+### 1.54 — Final Fight, Shining, Earthworm, Supreme Mega-CD 32X y botones web
+
+Ver «Novedades de la 1.54».
+
+### 1.53 — Opening FMV de Sonic CD
+Bit DMA en la rutina BIOS `$2D4`, sectores CDC a 75/s y ganancia
+PCM a nivel CD-DA: el attract de apertura se ve y se oye entero,
+con vuelta a título/demo y salida con Start.
+
+### 1.52 — CHD en web
+Lector CHD v5 en JS (LZMA/FLAC propios, hunks bajo demanda);
+Sonic CD Europa jugable en navegador desde el .chd. Arreglo del
+parseo INDEX/PREGAP del .cue web.
+
+### 1.51 — Mega-CD con BIOS HLE
+Sub-CPU, Word RAM, CDC/CD-DA, PCM RF5C164, ASIC, backup RAM y HLE
+CDBIOS/BURAM; Sonic CD (Europa) jugable hasta Palmtree Panic.
+Escritorio cue/bin/iso/CHD v5; web cue/bin/iso.
+
+### 1.50 — Reparación completa
+FM YM2413 con sonido, mid-line SMS/GG, base de datos de ROMs
+(EEPROM/región/mando), caché SH-2 decodificada, paridad web
+(multitap/gamepads/ratón/pistolas/trucos/visor), shader CRT en una
+pasada C, aviso de OTP de Coloco DX y B.O.B. como regresión visual.
+
+### 1.49 — Optimización 32X
+SH-2 por lotes, salto de bucles de espera, bus rápido y `-O3`.
+Nueve juegos 32X por debajo de 16,7 ms/fotograma en la máquina de
+pruebas.
+
+### 1.48 — Etiquetas de sistema
+La banda del cartucho pone `MEGA DRIVE` en vez de `16-BIT CARTUCHO`,
+y `MASTER SYSTEM` / `GAME GEAR` / `32X` en los suyos. Web con
+etiqueta de sistema por juego.
+
+### 1.47 — Colección por sistema
+Biblioteca > Sistema (Todos / Mega Drive / Master System / Game Gear /
+32X), combinable con favoritos, colecciones y búsqueda, con
+contadores y persistencia. Web igualada.
+
+### 1.46 — Filtros ampliados y shaders revisados
+Once controles separados, presets nuevos (CRT JP/EU, monocromo,
+Game Boy, Nomad, VHS, RF, xBRZ/HQ, pixel perfect), preset propio y
+asignación por sistema/juego. Corregidos rejilla asimétrica, moiré
+LCD, doble scanlines, negros lavados y viñeta excesiva.
+
+### 1.45 — 32X cerrado con nueve juegos
+Pitfall, Virtua Fighter, Chaotix, Shadow Squadron, Virtua Racing
+Deluxe y Star Wars corregidos: espejo SDRAM, Auto Fill, división
+SH-2, caché purge y postincremento.
+
+### 1.44 — Capa 32X visible
+La composición 32X ya no la sobrescribe el render Mega Drive línea a
+línea; T-MEK, Kolibri y Primal Rage completos, Virtua Racing Deluxe
+llega a título.
+
+### 1.43 — Primera ronda 32X amplia
+DMAC SH-2 alcanzable, DREQ0/DREQ1 y funciones del adaptador:
+Knuckles' Chaotix pasa de negro a jugable. Tabla de gráficos,
+rendimiento y audio de nueve juegos.
+
+### 1.42 — 32X jugable
+WDT del SH-2 esclavo, mapa de periféricos internos y división
+corregidos: Star Wars Arcade llega a gameplay en cabina X-Wing.
+
+### 1.41 — Núcleo 32X inicial
+Doble SH-2, framebuffer, paleta, PWM y detección `.32x`. Star Wars
+arrancaba pero quedaba en negro por deadlock de sincronización.
+
+### 1.40 — Game Gear completo
+Ventana 160×144, paleta 12 bits, Start, estéreo por canal,
+detección `.gg` en zip y por cabecera, táctil 1/2/START.
+
+### 1.39 — Master System
+Núcleo SMS nuevo: Z80, VDP modo 4, PSG, mappers, RAM persistente,
+2 mandos, pausa, BIOS opcional y biblioteca etiquetada.
+
+### 1.38 — Shaders y arreglo de carga web
+Pack CRT doméstico / Trinitron / Arcade / PVM / LCD con intensidad y
+señal RGB/S-Video/Composite, foto comparativa con Sonic 2. Web:
+arranca la ROM antes de guardar en biblioteca, sin quedarse en
+«Núcleo listo. Elige una ROM.».
+
+### 1.37 — Menús profesionales, diseño retro intacto
+Archivo / Juego / Biblioteca / Vídeo / Audio / Controles / Emulación /
+Ayuda, opciones en gris por contexto, acentos y atajos escritos,
+copia de seguridad completa y web con ajustes persistentes y slots
+con fecha.
+
+### 1.36 — VDP fino y audio TDM
+Cambios a mitad de línea, CRAM dots, Direct Color DMA y
+multiplexación de operadores del YM2612 con sus latencias reales.
+
+### 1.35 — Combat Cars 2P y norma web
+Corregido el contador HV en entrelazado doble que dejaba Combat Cars
+en negro; dos mandos simultáneos verificados. Desde aquí, cada
+versión `.pyw` va con su versión web para el móvil.
+
+### 1.34 — Entrelazado doble nítido
+Modos CRT / Nítido / Promedio para Sonic 2 2P y Combat Cars, misma
+altura y aspecto sin recortes al entrar en 2 jugadores.
+
+### 1.33 — Overclock, Action Replay y buscador de trucos
+Overclock 68K en vivo, límite de sprites removible, velocidad
+25–200 %, códigos Pro Action Replay y buscador de trucos en RAM.
+
+### 1.32 — Auditoría de audio YM2612
+LFO que conserva posición al apagarse, SSG-EG hold/release, fase PAL
+y remuestreo corregidos; similitud técnica documentada por técnica.
+
+### 1.31 — Calibración PSG/FM
+PSG a −11,0 dB frente a FM completo: la melodía cuadrada deja de
+tapar el lead en «Go Straight» de Streets of Rage 2.
+
+### 1.30 — Profundidad de modulación FM
+La modulación de operadores era la mitad de la real; corregida, el
+primer golpe de «Go Straight» se parece al original.
+
+### 1.29 — Audio Streets of Rage 2
+Key-code obsoleto, FM a media escala frente a DAC, Z80 por rodajas
+de muestra, LFO, envolventes, CSM, latches y ladder corregidos.
+
+### 1.28 — Bloques de precisión y periféricos
+Flags de sprites, DMA Fill CRAM/VSRAM, HV con latch, address error,
+multitap Team Player/EA/J-Cart, audio SSG-EG/ladder/filtro Model 1,
+visor VDP/memoria, ratón y pistolas, runahead, PAR/NTSC, EEPROM
+SPI y mappers sin licencia. Double Dragon, Evander Holyfield y
+Fatal Rewind dejan de salir negros; títulos de biblioteca legibles.
+
+### 1.27 — Sonic 2 2P, pantalla completa y favoritos
+Desentrelazado adaptativo, F11 que agranda el juego de verdad,
+regenerar todas las carátulas y favoritos en `Ctrl+C` sin bloquear
+la búsqueda por letra.
+
+### 1.26 — Audio NTSC de Virtua Racing
+DSP SVP a su reloj real de 23 MHz y más colchón de audio para el
+margen de tiempo real a 60 fps.
+
+### 1.25 — Virtua Racing 2P VS
+Los accesos ciegos del SVP al saltar polígonos avanzan el puntero;
+ambas mitades del VS correctas.
+
+### 1.24 — Geometría Virtua Racing
+Preservar la fracción del acumulador SSP1601: ruedas rectangulares,
+árboles cónicos y pista ancha, confirmado con foto.
+
+### 1.23 — Vectorman, Sonic 2 y torre de Virtua Racing
+Firma del mando de 6 botones en su ciclo correcto (Vectorman vuelve
+a leer el mando), peine de entrelazado de Sonic 2 y latencia DMA
+del cartucho SVP.
+
+### 1.22 — Crash de Virtua Racing Europa
+El búfer de estado crece según el juego; SVP ya no desborda memoria
+al rebobinar. Enter numérico como Start.
+
+### 1.21 — SVP funcional
+Semántica PMC/PMx del SSP1601 corregida: título, menús y carrera de
+Virtua Racing correctos.
+
+### 1.20 — SVP inicial y Sonic 2 2P
+Chip SVP emulado desde documentación, personajes de Sonic 2 en
+ambas mitades y EEPROM de Micro Machines 2.
+
+### 1.19 — Entrelazado doble
+Tiles 8×16 y scroll por campo corregidos con Sonic 2 real.
+
+### 1.18 — Temporización por ciclos
+DMA con duración y busy, FIFO del VDP, eventos por línea/HBlank y
+recompilador con ciclos. Estados anteriores incompatibles.
+
+### 1.17 — Lock-On
+Sonic & Knuckles con cartucho superior, parche de Sonic 2 y SRAM.
+
+### 1.16 — EEPROM generalizada
+Variantes Acclaim, Sega/Capcom, EA y Codemasters/J-Cart con
+persistencia.
+
+### 1.15 — Shadow/highlight, entrelazado, overscan y TMSS
+Efectos de sombra/luz, modos de entrelazado, borde overscan y
+licencia TMSS opcional.
+
+### 1.14 — Mapper SSF
+ROMs de más de 4 MB hasta 32 MB con bancos de 512 KB.
+
+### 1.13 — Mando de 6 botones y jugador 2
+X/Y/Z/Mode, segundo mando por teclado y opciones por juego.
+
+### 1.12 — SRAM y EEPROM persistentes
+Guardado `.sav` junto a la ROM, con respaldo en caché.
+
+### 1.11 — College Slam
+EEPROM I2C Acclaim: deja de salir la pantalla de rayas.
+
+### 1.10 — Cyborg Justice
+Latch de VINT que se limpia al aceptar la interrupción; el juego
+deja de quedarse en negro.
+
+### 1.9 — Coffee Crisis
+BUSACK del Z80 correcto para juegos SGDK.
+
+### 1.8 — Bubble and Squeak, velocidad
+La intro deja de ir a cámara lenta por el contador V.
+
+### 1.7 — Carátulas junto a la ROM
+Imágenes sidecar con prioridad manual > sidecar > automática.
+
+### 1.6 — Trucos, rebobinar y audio
+Game Genie, rebobinado, avance rápido, audio SDL2, tiempo jugado,
+juego aleatorio y copia de seguridad.
+
+### 1.5 — Bubble and Squeak
+Lectura del contador HV corregida; NTSC/auto, PAL con bloqueo de
+región del propio juego.
+
+### 1.4 — Biblioteca completa
+Carátulas manuales y por fotograma, búsqueda, orden, ocultar,
+colecciones, género editable, opciones por juego y pantalla
+completa F11.
+
+## Norma de entrega desde la 1.49
+
+Cada versión nueva se entrega renombrada con su número y con su
+documento:
+
+- `md2win_<versión>.pyw`
+- `md2win_web_<versión>.html`
+- `md2win_<versión>.md` con qué es, cómo se usa, qué cambia y el
+  historial actualizado.
+
+Así siempre se ve de un vistazo qué versión se está probando.

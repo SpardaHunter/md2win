@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>md2win web 1.73</title>
+<title>md2win web 1.74</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
 header{position:relative;display:flex;gap:6px;align-items:center;padding:6px;background:#1c1c28;flex-wrap:wrap}
@@ -192,15 +192,15 @@ body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-sc
 @media(orientation:landscape) and (max-height:560px){body.status-dim #status{opacity:0}}
 </style></head><body>
 <header>
-<label class="btn">📂 Abrir ROM<input id="file" type="file" accept=".md,.bin,.gen,.smd,.sms,.gg,.32x,.zip,.7z,.rar,.cue,.chd,.iso,.png,.jpg,.jpeg,.webp" multiple aria-label="Abrir una o varias ROM"></label>
+<label class="btn" title="Abrir ROM o disco: .md .bin .gen .smd .sms .gg .32x .zip .7z, Mega-CD .cue+.bin .iso .chd, carátula .png .jpg .webp">📂 Abrir ROM<input id="file" type="file" multiple aria-label="Abrir una o varias ROM"></label>
 <button id="driveBtn" type="button" title="Abrir Google Drive para descargar una ROM o carpeta">☁️ Google Drive</button>
-<label class="btn" title="Abrir una carpeta local de ROMs">📁 Abrir carpeta<input id="folder" type="file" webkitdirectory multiple aria-label="Abrir una carpeta local de ROMs"></label>
+<label class="btn" title="Abrir una carpeta local de ROMs (en iPhone usa el .zip de Drive con Abrir ROM)">📁 Abrir carpeta<input id="folder" type="file" webkitdirectory multiple aria-label="Abrir una carpeta local de ROMs"></label>
 <button id="sound" title="Activar sonido" aria-label="Activar sonido">🔇 Sonido</button>
 <button id="pause" aria-label="Pausar o continuar">⏸ Pausa</button>
 <button id="reset" aria-label="Reiniciar el juego">↺ Reiniciar</button>
-<label class="btn" id="swapDiscBtn" hidden title="Cambiar el disco Mega-CD sin reiniciar (juegos de varios discos)">💿 Cambiar disco<input id="swapDisc" type="file" accept=".cue,.chd,.iso,.bin" multiple aria-label="Cambiar el disco Mega-CD sin reiniciar"></label>
+<label class="btn" id="swapDiscBtn" hidden title="Cambiar el disco Mega-CD sin reiniciar (juegos de varios discos)">💿 Cambiar disco<input id="swapDisc" type="file" multiple aria-label="Cambiar el disco Mega-CD sin reiniciar"></label>
 <button id="brmExport" hidden title="Descargar la backup RAM interna Mega-CD como .brm Sega de 8 KiB">💾 Backup RAM</button>
-<label class="btn" id="brmImportBtn" hidden title="Importar una backup RAM Mega-CD (.brm Sega o .sav anterior de md2win; un .brm mayor de 8 KiB va al cartucho RAM)">📥 Importar backup<input id="brmImport" type="file" accept=".brm,.sav" aria-label="Importar backup RAM Mega-CD"></label>
+<label class="btn" id="brmImportBtn" hidden title="Importar una backup RAM Mega-CD (.brm Sega o .sav anterior de md2win; un .brm mayor de 8 KiB va al cartucho RAM)">📥 Importar backup<input id="brmImport" type="file" aria-label="Importar backup RAM Mega-CD"></label>
 <button id="cartExport" hidden title="Descargar el cartucho RAM Mega-CD como .brm Sega de 128 KiB">💾 Cartucho RAM</button>
 <button id="full" aria-label="Pantalla completa" aria-pressed="false">⛶ Pantalla completa</button>
 <button id="rotate" type="button" aria-label="Girar pantalla completa a 90 grados (ahora 0)" title="Entra en pantalla completa y gira 0/90/180/270°">⟳ Girar 0°</button>
@@ -267,14 +267,14 @@ body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-sc
 <button id="dbgRead" type="button">Leer 256 bytes</button>
 <pre id="dbgOut" style="overflow:auto;max-height:240px;font-size:11px"></pre></details>
 <details id="driveDetails"><summary>Google Drive</summary>
-<p style="max-width:340px">Sin claves ni configuración: pulsa <b>☁️ Google Drive</b>, inicia sesión en Drive, descarga la ROM o carpeta y vuelve aquí para abrirla con <b>📂 Abrir ROM</b> o <b>📁 Abrir carpeta</b>. md2win no accede a tu Drive ni guarda credenciales.</p>
+<p style="max-width:340px">Sin claves ni configuración: pulsa <b>☁️ Google Drive</b> e inicia sesión. <b>ROM suelta</b> (.bin .md .gen .smd .sms .gg .32x .7z, disco .cue+.bin/.iso/.chd): descárgala y ábrela con <b>📂 Abrir ROM</b>. <b>Carpeta</b>: en Drive elige Descargar y te dará un <b>.zip</b>; abre ese .zip con <b>📂 Abrir ROM</b> y se importa entera a la biblioteca (en ordenador también puedes descomprimirla y usar <b>📁 Abrir carpeta</b>; en iPhone no hay selector de carpeta, usa el .zip). md2win no accede a tu Drive ni guarda credenciales.</p>
 <div id="driveInfo" aria-live="polite">Drive se abre en una pestaña nueva.</div></details>
 <label>Slot de estado (Guardar/Cargar)
 <select id="slot" aria-label="Slot de estado"><option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option><option value="4">Slot 4</option></select></label>
 <div id="slotInfo" aria-live="polite">Elige una ROM para ver la fecha de cada slot.</div>
 </div>
 </details>
-<span>md2win 1.73</span>
+<span>md2win 1.74</span>
 </header>
 <main id="stage"><div id="rot">
 <div id="wrap"><canvas id="screen" width="320" height="224" role="img" aria-label="Pantalla del juego"></canvas><canvas id="gl" width="960" height="672" role="img" aria-label="Pantalla del juego con shader"></canvas><div id="status" role="status" aria-live="polite">Elige una ROM de tu dispositivo. No se sube a ningún servidor.</div></div>
@@ -504,7 +504,7 @@ function inflateRaw(d){
   }
   return new Uint8Array(out);
 }
-async function unzipRom(d,zipName){
+async function unzipAll(d,zipName){
   const dv=new DataView(d.buffer,d.byteOffset,d.byteLength);
   let eocd=-1;for(let i=d.length-22;i>=Math.max(0,d.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
   if(eocd<0)throw new Error(zipName+": ZIP no válido");
@@ -519,8 +519,10 @@ async function unzipRom(d,zipName){
     off+=46+nl+el+cl;
   }
   const roms=entries.filter(e=>/\.(md|bin|gen|smd|sms|gg|32x)$/i.test(e.name));
-  const e=(roms.length?roms:entries).sort((a,b)=>b.usize-a.usize)[0];
-  if(!e)throw new Error(zipName+": el ZIP no contiene ninguna ROM");
+  const list=(roms.length?roms:entries).sort((a,b)=>b.usize-a.usize);
+  if(!list.length)throw new Error(zipName+": el ZIP no contiene ninguna ROM");
+  const out=[];
+  for(const e of list){
   if(dv.getUint32(e.lho,true)!==0x04034b50)throw new Error(zipName+": ZIP corrupto");
   const nl=dv.getUint16(e.lho+26,true),el=dv.getUint16(e.lho+28,true),start=e.lho+30+nl+el;
   const comp=d.subarray(start,start+e.csize);let data;
@@ -533,8 +535,11 @@ async function unzipRom(d,zipName){
     else data=inflateRaw(comp);
   }else throw new Error(zipName+": compresión ZIP no soportada ("+e.method+")");
   if(e.usize&&data.length!==e.usize)throw new Error(zipName+": tamaño descomprimido incorrecto");
-  return{data,name:e.name.split("/").pop()};
+  out.push({data,name:e.name.split("/").pop()});
+  }
+  return out;
 }
+async function unzipRom(d,zipName){return (await unzipAll(d,zipName))[0];}
 /* 7Z en JS: lector propio desde la descripcion publica del formato,
    sin dependencias. Coders Copy/Delta/BCJ x86/LZMA/LZMA2/Deflate
    (este ultimo via inflateRaw), header codificado y bloques solidos.
@@ -3554,6 +3559,16 @@ $("file").onchange=async e=>{
   }
   showStatus("Cargando "+files[0].name+"…");
   try{
+    /* Carpeta de Drive descargada como .zip: importar todas sus ROM. */
+    const expanded=[];
+    for(const f of files){
+      if(/\.zip$/i.test(f.name)){
+        try{const all=await unzipAll(new Uint8Array(await f.arrayBuffer()),f.name);
+          if(all.length>1){for(const r of all)expanded.push(new File([r.data],r.name));continue;}}catch(_){}
+      }
+      expanded.push(f);
+    }
+    files=expanded;
     if(files.some(f=>/\.(cue|chd|iso)$/i.test(f.name))){
       await loadDiscFiles(files);
       if(running)showStatus(romName+" · Mega-CD (BIOS HLE)"+(ex&&ex.md_is_pal()?" · PAL":" · NTSC")+(curDisc&&curDisc.chdRange?" · CHD por rangos, caché acotada":" · disco en memoria")+", no guardado en biblioteca");
@@ -3611,7 +3626,7 @@ $("file").onchange=async e=>{
    No hay Picker/OAuth ni Client ID/API/App ID. */
 function driveOpen(e){if(e)e.stopPropagation();unlockAudio();
  const w=window.open("https://drive.google.com/drive/my-drive","_blank","noopener");
- showStatus(w?"Google Drive abierto: descarga la ROM o carpeta y vuelve para abrirla con 📂 Abrir ROM o 📁 Abrir carpeta.":"El navegador bloqueó la pestaña de Drive; permite ventanas emergentes o abre drive.google.com y luego usa 📂 Abrir ROM.");}
+ showStatus(w?"Google Drive abierto: descarga la ROM suelta, o la carpeta (Drive la baja como .zip), y vuelve para abrirla con 📂 Abrir ROM; en ordenador también 📁 Abrir carpeta.":"El navegador bloqueó la pestaña de Drive; permite ventanas emergentes o abre drive.google.com y luego usa 📂 Abrir ROM.");}
 $("driveBtn").onclick=driveOpen;
 $("folder").onchange=e=>{const f=$("file");const dt=new DataTransfer();[...e.target.files].forEach(x=>dt.items.add(x));e.target.value="";f.files=dt.files;f.dispatchEvent(new Event("change",{bubbles:true}));};
 $("folder").addEventListener("click",unlockAudio);

@@ -1,19 +1,14 @@
 # md2win
 
-- [1.81](releases/1.81/md2win_1.81.md)
-- [1.80](releases/1.80/md2win_1.80.md)
-- [1.79](releases/1.79/md2win_1.79.md)
-- [1.78](releases/1.78/md2win_1.78.md)
-- [1.77](releases/1.77/md2win_1.77.md)
-- [1.76](releases/1.76/md2win_1.76.md)
-- [1.75](releases/1.75/md2win_1.75.md)
-- [1.74](releases/1.74/md2win_1.74.md)
-- [1.73](releases/1.73/md2win_1.73.md)
-- [1.72](releases/1.72/md2win_1.72.md)
 Biblioteca y emulador Sega: Mega Drive, Master System, Game Gear, 32X y Mega-CD HLE. Escritorio Python/Tkinter y versión web en un solo HTML.
 
 ## Versiones
 
+- [1.86](releases/1.86/md2win_1.86.md) — [escritorio](releases/1.86/md2win_1.86.pyw) · [web](releases/1.86/md2win_web_1.86.html)
+- [1.85](releases/1.85/md2win_1.85.md) — [escritorio](releases/1.85/md2win_1.85.pyw) · [web](releases/1.85/md2win_web_1.85.html)
+- [1.84](releases/1.84/md2win_1.84.md) — [escritorio](releases/1.84/md2win_1.84.pyw) · [web](releases/1.84/md2win_web_1.84.html)
+- [1.83](releases/1.83/md2win_1.83.md) — [escritorio](releases/1.83/md2win_1.83.pyw) · [web](releases/1.83/md2win_web_1.83.html)
+- [1.82](releases/1.82/md2win_1.82.md) — [escritorio](releases/1.82/md2win_1.82.pyw) · [web](releases/1.82/md2win_web_1.82.html)
 - [1.81](releases/1.81/md2win_1.81.md) — [escritorio](releases/1.81/md2win_1.81.pyw) · [web](releases/1.81/md2win_web_1.81.html)
 - [1.80](releases/1.80/md2win_1.80.md) — [escritorio](releases/1.80/md2win_1.80.pyw) · [web](releases/1.80/md2win_web_1.80.html)
 - [1.79](releases/1.79/md2win_1.79.md) — [escritorio](releases/1.79/md2win_1.79.pyw) · [web](releases/1.79/md2win_web_1.79.html)

@@ -1,5 +1,6 @@
 # md2win
 
+- [2.2](releases/2.2/md2win_2.2.md) — estado CD en tiempo real, ZIP64 y duplicados web, rendimiento exacto MD/SVP/SMS.
 Biblioteca y emulador Sega: Mega Drive, Master System, Game Gear, 32X y Mega-CD HLE. Escritorio Python/Tkinter y versión web en un solo HTML.
 
 ## Versiones

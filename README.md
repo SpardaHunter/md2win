@@ -1,5 +1,6 @@
 # md2win
 
+- [2.7](releases/2.7/md2win_2.7.md) — cabecera real Mega-CD, web y ejes.
 - [2.6](releases/2.6/md2win_2.6.md) — CD-DA secuencial Mega-CD, web y rendimiento SMS.
 - [2.5](releases/2.5/md2win_2.5.md) — tono PCM Mega-CD, web y rendimiento exacto.
 - [2.4](releases/2.4/md2win_2.4.md) — DSR CDC, zip anidado web y rendimiento exacto SMS.

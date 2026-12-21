@@ -1,5 +1,7 @@
 # md2win
 
+- [2.4](releases/2.4/md2win_2.4.md) — DSR CDC, zip anidado web y rendimiento exacto SMS.
+- [2.3](releases/2.3/md2win_2.3.md) — stopwatch/timer Mega-CD, web mixta y rendimiento exacto.
 - [2.2](releases/2.2/md2win_2.2.md) — estado CD en tiempo real, ZIP64 y duplicados web, rendimiento exacto MD/SVP/SMS.
 Biblioteca y emulador Sega: Mega Drive, Master System, Game Gear, 32X y Mega-CD HLE. Escritorio Python/Tkinter y versión web en un solo HTML.
 

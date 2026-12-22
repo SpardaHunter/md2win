@@ -1,5 +1,6 @@
 # md2win
 
+- [3.1](releases/3.1/md2win_3.1.md) — cambio de disco Mega-CD y web.
 - [2.9](releases/2.9/md2win_2.9.md) — latch INT5 Mega-CD, web y SMS.
 - [3.0](releases/3.0/md2win_3.0.md) — DMA CDC Mega-CD, web y SMS.
 - [2.8](releases/2.8/md2win_2.8.md) — bits IRQ Mega-CD, web y ejes.

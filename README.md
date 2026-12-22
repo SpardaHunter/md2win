@@ -1,5 +1,6 @@
 # md2win
 
+- [3.5](releases/3.5/md2win_3.5.md) — apagado limpio Mega-CD, web y rendimiento 32X.
 - [3.4](releases/3.4/md2win_3.4.md) — cabecera IP/SP Mega-CD, web y rendimiento 32X.
 - [3.3](releases/3.3/md2win_3.3.md) — error de sector CDC, web tar y rendimiento 32X.
 - [3.2](releases/3.2/md2win_3.2.md) — CDCSTOP Mega-CD, web y ejes.

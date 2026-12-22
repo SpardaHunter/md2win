@@ -1,5 +1,6 @@
 # md2win
 
+- [3.16](releases/3.16/md2win_3.16.md) — resize escritorio, IRQ sub Mega-CD y LZH web.
 - [3.15](releases/3.15/md2win_3.15.md) — shader en C, IRQ Mega-CD y 7z con clave web.
 - [3.14](releases/3.14/md2win_3.14.md) — NTSC en C, WAITVSYNC Mega-CD y RPM web.
 - [3.13](releases/3.13/md2win_3.13.md) — bilineal escritorio, handler Mega-CD y ar web.

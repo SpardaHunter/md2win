@@ -1,5 +1,6 @@
 # md2win
 
+- [3.14](releases/3.14/md2win_3.14.md) — NTSC en C, WAITVSYNC Mega-CD y RPM web.
 - [3.13](releases/3.13/md2win_3.13.md) — bilineal escritorio, handler Mega-CD y ar web.
 - [3.12](releases/3.12/md2win_3.12.md) — presentación escritorio, INT2 Mega-CD y Snappy web.
 - [3.11](releases/3.11/md2win_3.11.md) — presentación adaptativa, visor Mega-CD y .Z web.

@@ -1,5 +1,6 @@
 # md2win
 
+- [3.3](releases/3.3/md2win_3.3.md) — error de sector CDC, web tar y rendimiento 32X.
 - [3.2](releases/3.2/md2win_3.2.md) — CDCSTOP Mega-CD, web y ejes.
 - [3.1](releases/3.1/md2win_3.1.md) — cambio de disco Mega-CD y web.
 - [2.9](releases/2.9/md2win_2.9.md) — latch INT5 Mega-CD, web y SMS.

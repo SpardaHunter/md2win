@@ -1,5 +1,6 @@
 # md2win
 
+- [3.12](releases/3.12/md2win_3.12.md) — presentación escritorio, INT2 Mega-CD y Snappy web.
 - [3.11](releases/3.11/md2win_3.11.md) — presentación adaptativa, visor Mega-CD y .Z web.
 - [3.10](releases/3.10/md2win_3.10.md) — presentados Chaotix, INT5 Mega-CD y zstd web.
 - [3.9](releases/3.9/md2win_3.9.md) — audio pacing, backup Mega-CD y rebobinado web.

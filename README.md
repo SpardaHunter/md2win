@@ -1,5 +1,6 @@
 # md2win
 
+- [3.9](releases/3.9/md2win_3.9.md) — audio pacing, backup Mega-CD y rebobinado web.
 - [3.8](releases/3.8/md2win_3.8.md) — pacing escritorio, CD-DA y .lzma/.lz4 web.
 - [3.7](releases/3.7/md2win_3.7.md) — puerta Mega-CD, .bz2 web y pacing diagnosticado.
 - [3.6](releases/3.6/md2win_3.6.md) — borde RAM Mega-CD, parches web y rendimiento 32X.

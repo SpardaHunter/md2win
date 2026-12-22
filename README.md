@@ -1,5 +1,6 @@
 # md2win
 
+- [3.7](releases/3.7/md2win_3.7.md) — puerta Mega-CD, .bz2 web y pacing diagnosticado.
 - [3.6](releases/3.6/md2win_3.6.md) — borde RAM Mega-CD, parches web y rendimiento 32X.
 - [3.5](releases/3.5/md2win_3.5.md) — apagado limpio Mega-CD, web y rendimiento 32X.
 - [3.4](releases/3.4/md2win_3.4.md) — cabecera IP/SP Mega-CD, web y rendimiento 32X.

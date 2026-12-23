@@ -1,4 +1,5 @@
 # md2win
+- [3.29](releases/3.29/md2win_3.29.md) — Mega-CD HLE: Radical Rex, Pitfall, Flink y arranque Road Rash
 
 - [3.28](releases/3.28/md2win_3.28.md) — Classics/Cliffhanger/MegaMix HLE.
 - [3.27](releases/3.27/md2win_3.27.md) — cierre: patrón HLE Mega-CD y web.

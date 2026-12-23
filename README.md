@@ -1,5 +1,6 @@
 # md2win
 
+- [3.28](releases/3.28/md2win_3.28.md) — Classics/Cliffhanger/MegaMix HLE.
 - [3.27](releases/3.27/md2win_3.27.md) — cierre: patrón HLE Mega-CD y web.
 - [3.26](releases/3.26/md2win_3.26.md) — ASIC Mega-CD, trace 68000 y web útil.
 - [3.25](releases/3.25/md2win_3.25.md) — presentación escritorio, auditoría Mega-CD y web útil.

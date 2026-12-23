@@ -1,4 +1,5 @@
 # md2win
+- [3.30](releases/3.30/md2win_3.30.md) — Mega-CD: Road Rash en carrera, timing DMA/EDT
 - [3.29](releases/3.29/md2win_3.29.md) — Mega-CD HLE: Radical Rex, Pitfall, Flink y arranque Road Rash
 
 - [3.28](releases/3.28/md2win_3.28.md) — Classics/Cliffhanger/MegaMix HLE.

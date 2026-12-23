@@ -1,5 +1,6 @@
 # md2win
 
+- [3.27](releases/3.27/md2win_3.27.md) — cierre: patrón HLE Mega-CD y web.
 - [3.26](releases/3.26/md2win_3.26.md) — ASIC Mega-CD, trace 68000 y web útil.
 - [3.25](releases/3.25/md2win_3.25.md) — presentación escritorio, auditoría Mega-CD y web útil.
 - [3.24](releases/3.24/md2win_3.24.md) — presentación escritorio, auditoría Mega-CD y SARC/PBO web.

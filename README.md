@@ -1,5 +1,6 @@
 # md2win
 
+- [3.25](releases/3.25/md2win_3.25.md) — presentación escritorio, auditoría Mega-CD y web útil.
 - [3.24](releases/3.24/md2win_3.24.md) — presentación escritorio, auditoría Mega-CD y SARC/PBO web.
 - [3.23](releases/3.23/md2win_3.23.md) — presentación escritorio, DMNA/RET Mega-CD y ASAR/VPK web.
 - [3.22](releases/3.22/md2win_3.22.md) — presentación escritorio, DMNA/RET Mega-CD y HFS/JFFS2 web.

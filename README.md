@@ -1,5 +1,6 @@
 # md2win
 
+- [3.18](releases/3.18/md2win_3.18.md) — presentación escritorio, RTE Mega-CD y CramFS/VHD web.
 - [3.17](releases/3.17/md2win_3.17.md) — presentación escritorio, IRQ Mega-CD y ext/SquashFS web.
 - [3.16](releases/3.16/md2win_3.16.md) — resize escritorio, IRQ sub Mega-CD y LZH web.
 - [3.15](releases/3.15/md2win_3.15.md) — shader en C, IRQ Mega-CD y 7z con clave web.

@@ -11,4 +11,4 @@
 El resto, 853, llegó a arranque/menú/gameplay inicial en el estudio dirigido. No es prueba de progresión completa.
 
 ## Master System
-En estudio dirigido (315 ok-render, 16 estático tardío, 2 silencioso, 0 negro de 333). Se actualizará al cerrarlo.
+Ninguno: 333/333 a arranque/menú/gameplay inicial en estudio dirigido (14 gameplay y 4 menú-intro de los 18 sospechosos).

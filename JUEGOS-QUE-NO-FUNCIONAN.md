@@ -15,3 +15,10 @@ Ninguno: 333/333 a arranque/menú/gameplay inicial en estudio dirigido (14 gamep
 
 ## Game Gear
 Ninguno en barrido: 373/373 ok-render. Sin estudio dirigido de gameplay.
+
+## 32X sospechosos en estudio (5 de 38)
+- After Burner Complete ~ After Burner (Japan, USA).32x
+- Doom - Resurrection (Europe) (Hack).32x
+- Motocross Championship (USA).32x
+- Soulstar X (USA) (Proto).32x
+- WWF Raw (World).32x

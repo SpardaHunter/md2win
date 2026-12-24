@@ -1,4 +1,5 @@
 # md2win
+- [3.33](releases/3.33/md2win_3.33.md) — web centrada iPhone
 - [3.32](releases/3.32/md2win_3.32.md) — estudio fullset MD BUSACK/CRAM/EA
 - [3.31](releases/3.31/md2win_3.31.md) — estudio final FDRSET/.sg-.sc
 - [3.30](releases/3.30/md2win_3.30.md) — Mega-CD: Road Rash en carrera, timing DMA/EDT

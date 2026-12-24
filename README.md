@@ -1,4 +1,6 @@
 # md2win
+- [3.32](releases/3.32/md2win_3.32.md) — estudio fullset MD BUSACK/CRAM/EA
+- [3.31](releases/3.31/md2win_3.31.md) — estudio final FDRSET/.sg-.sc
 - [3.30](releases/3.30/md2win_3.30.md) — Mega-CD: Road Rash en carrera, timing DMA/EDT
 - [3.29](releases/3.29/md2win_3.29.md) — Mega-CD HLE: Radical Rex, Pitfall, Flink y arranque Road Rash
 

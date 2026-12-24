@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>md2win web 3.32</title>
+<title>md2win web 3.33</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
 header{position:relative;display:flex;gap:6px;align-items:center;padding:6px;background:#1c1c28;flex-wrap:wrap}
@@ -190,6 +190,26 @@ details#filterDetails>summary{cursor:pointer;font-size:14px;padding:2px 0}
 #status{transition:opacity .6s ease}
 body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-screen #status,body.pseudo-full.status-dim #status{opacity:0}
 @media(orientation:landscape) and (max-height:560px){body.status-dim #status{opacity:0}}
+
+/* 3.33: centrado iPhone. Safari ensanchaba el layout (contenido ~86%
+   pegado a la izquierda, franja negra derecha en capturas de Efren):
+   nada puede superar el ancho visible ni imponer ancho minimo. */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+body{margin:0 auto}
+header,#stage,#libBar,#lib{width:100%;max-width:100%;margin-left:auto;margin-right:auto}
+#wrap{width:100%;max-width:100%}
+canvas#screen,canvas#gl{width:100%;max-width:100%}
+header>* ,#libBar>*,#lib>*{min-width:0}
+#libSearch{flex:1 1 160px;min-width:0;max-width:100%}
+#lib button{max-width:100%}
+@media(orientation:landscape){canvas#screen,canvas#gl{width:auto;max-width:100%}}
+/* Filas biblioteca iPhone: portada+nombre+sistema+4 botones caben sin cortarse */
+#lib .item{flex:1 1 100%;width:100%;max-width:100%;min-width:0}
+#lib .cover{flex:0 0 64px;width:64px;height:48px}
+#lib .item>button:first-of-type{flex:1 1 auto;min-width:0}
+#lib .item>button{flex:0 1 auto;min-width:0;padding-left:7px;padding-right:7px}
+#lib .sys{flex:0 0 auto}
+@media(max-width:430px){#lib .cover{flex-basis:52px;width:52px;height:40px}#lib .sys{font-size:9px;padding:0 3px}#lib .item>button{padding-left:5px;padding-right:5px}}
 </style></head><body>
 <header>
 <label class="btn" title="Abrir ROM o disco: .md .bin .gen .smd .sms .sg .sc .gg .32x .zip .7z, Mega-CD .cue+.bin .iso .chd .ccd+.img (también dentro de .zip/.7z/.cab), ROM/disco en .gz/.xz/.bz2/.lzma/.lz4/.zst/.Z/.sz, .cpio, ROM en texto .b64/.hex/.srec/.uue/.xxe/.hqx/.yenc/.a85/.base85/.b32/.pem/.b58/.qp/.datauri/.b64u/.b32hex/.zbase32/.crockford/.b91/.b62/.b16/.b10/.b8/.b2/.b36/.xxd/.hexdump, array C .h/.inc/.c/.cpp/.rs/.go o memoria FPGA .mem/.mif/.coe/.ti-txt/.mos, volumenes .001+.002, lista .m3u/.pls/.xspf/.wpl/.asx/.smil/.ram/.dpl/.b4s/.wax/.wmx/.wvx/.zpl/.kpl/.aimppl/.strm con sus discos, disco .toc, archivo .ar/.deb/.rpm/.pkg/.lzh, disquete FAT .ima/.img, MacBinary/AppleSingle, ROM en .lz, carátula .png .jpg .webp .qoi .pcx .pbm .pam .xbm .xpm .tiff .psd .psb .aseprite .exr .ktx .pic .dds .hdr .kra .ora .xcf .svgz .apng .dpx .sketch .xd .procreate .cin .pvr .pkm .vtf .blp .tm2 .tpl .tim .pict .fli .flc .txd">📂 Abrir ROM<input id="file" type="file" multiple aria-label="Abrir una o varias ROM"></label>
@@ -284,7 +304,7 @@ body.status-dim #stage:fullscreen #status,body.status-dim #stage:-webkit-full-sc
 <small>Para importar un estado, selecciónalo solo o junto a su juego con 📂 Abrir ROM: va al slot actual. La backup .brm junto a su disco también se importa.</small>
 </div>
 </details>
-<span>md2win 3.32</span>
+<span>md2win 3.33</span>
 </header>
 <main id="stage"><div id="rot">
 <div id="wrap"><canvas id="screen" width="320" height="224" role="img" aria-label="Pantalla del juego"></canvas><canvas id="gl" width="960" height="672" role="img" aria-label="Pantalla del juego con shader"></canvas><div id="status" role="status" aria-live="polite">Elige una ROM de tu dispositivo. No se sube a ningún servidor.</div></div>

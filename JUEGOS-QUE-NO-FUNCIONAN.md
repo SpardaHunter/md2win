@@ -12,3 +12,6 @@ El resto, 853, llegó a arranque/menú/gameplay inicial en el estudio dirigido. 
 
 ## Master System
 Ninguno: 333/333 a arranque/menú/gameplay inicial en estudio dirigido (14 gameplay y 4 menú-intro de los 18 sospechosos).
+
+## Game Gear
+Ninguno en barrido: 373/373 ok-render. Sin estudio dirigido de gameplay.
